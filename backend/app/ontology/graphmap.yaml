@@ -1,0 +1,27 @@
+# 材料与批次映射(图构建用)
+# 图模型: Material -(HAS_BATCH)-> Batch -(HAS_SAMPLE)-> Sample(图像)
+#         Sample -(MEASURED_BY)-> Measurement -(YIELDS)-> Metric -(DEFINED_BY)-> Formula
+#         Formula -(COMPLIES_WITH)-> Standard ; Measurement -(USES_TOOL)-> Tool
+# 材料从图像路径中的关键词推断,未匹配的归入 Unassigned
+
+version: 1.0
+
+# 目录名关键词 -> 材料(按顺序匹配,大小写不敏感)
+materials:
+  - { key: MAT.NDFEB,     name: "烧结NdFeB",      keywords: [20260904, dan1, dan2, dan3, shuang1, shuang3] }
+  - { key: MAT.ANODE,     name: "负极材料",        keywords: [anode] }
+  - { key: MAT.CATHODE,   name: "正极材料",        keywords: [10CL0005, 10CL0050, YeXiaolu, LuoTie] }
+  - { key: MAT.COATING,   name: "涂层/截面样品",   keywords: [Chery, ChenJun] }
+  - { key: MAT.STEEL_316L,    name: "316L不锈钢",  keywords: [316L] }
+  - { key: MAT.ALSSI10MG, name: "AlSi10Mg铝合金",  keywords: [AlSi10Mg, 811A] }
+  - { key: MAT.CUCRZR,    name: "CuCrZr铜合金",    keywords: [CuCrZr] }
+  - { key: MAT.GH4169,    name: "GH4169高温合金",  keywords: [GH4169] }
+  - { key: MAT.K438,      name: "K438高温合金",    keywords: [K438] }
+
+# 表征方法(按产出工具映射)
+methods:
+  particle_analysis:      { key: MET.SEM.SE,   name: "SEM二次电子像颗粒分析"}
+  thickness_analysis:     { key: MET.SEM.BSE,  name: "SEM截面膜厚分析"}
+  porosity_analysis:      { key: MET.SEM.2D,   name: "SEM二维面分析(孔隙)"}
+  sphericity_analysis:    { key: MET.SEM.SPH,  name: "SEM图像法球形度"}
+  microstructure_analysis: { key: MET.SEM.BSE,  name: "SEM背散射显微组织分析"}

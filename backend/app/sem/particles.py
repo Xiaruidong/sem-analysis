@@ -255,7 +255,7 @@ def analyze_image(bmp_path: str, min_area_px: int = 150,
                   quick: bool = False,
                   save_annotated: bool = False,
                   output_dir: Optional[str] = None,
-                  min_distance: int = 20,
+                  min_distance: Optional[int] = None,
                   blur_ksize: int = 7,
                   method: str = "gradient",
                   min_diameter_um: Optional[float] = None) -> dict:
@@ -278,11 +278,14 @@ def analyze_image(bmp_path: str, min_area_px: int = 150,
     eff_min_area = min_area_px
     if min_diameter_um:
         eff_min_area = max(min_area_px, int(np.pi / 4 * (min_diameter_um / pixel_size_um) ** 2))
+    # 未显式指定种子间距时,按物理尺度自适应(约 1μm),与历史默认行为一致
+    if min_distance is None:
+        min_distance = max(5, int(1.0 / pixel_size_um)) if pixel_size_um else 20
     labels = segment_particles(gray, min_area_px=eff_min_area,
                                watershed_split=(watershed_split or particle_type == "primary"),
                                brightness=brightness, min_distance=min_distance,
                                blur_ksize=blur_ksize, method=method,
-                               min_distance_um=1.0, pixel_size_um=pixel_size_um)
+                               min_distance_um=None, pixel_size_um=pixel_size_um)
     particles = measure_particles(labels, pixel_size_um, quick=quick)
     diameters = [p["equiv_diameter_um"] for p in particles]
 

@@ -1,0 +1,307 @@
+# ============================================================
+# 指标字典(Metric Registry)
+# 每个指标一个唯一 ID;produced_by 指向工具输出字段,用于自动打标
+# aliases 用于自然语言实体链接(口语词 -> 标准 ID)
+# ============================================================
+
+version: 1.0
+
+metrics:
+
+  # ---------- 颗粒形貌 / 粒度 ----------
+  - metric_id: M.PARTICLE.COUNT
+    name: 颗粒数
+    aliases: [颗粒数, 颗粒数量, 颗粒总数, 个数, particle count]
+    formula_id: null
+    unit: count
+    range: [0, 1000000]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: particle_analysis, field: particle_count }
+
+  - metric_id: M.PARTICLE.D10
+    name: 颗粒 D10
+    aliases: [D10, 粒径D10, 十百分比粒径, d10]
+    formula_id: F.D_PERCENTILE
+    unit: um
+    range: [0, 5000]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: particle_analysis, field: psd.d10_um }
+
+  - metric_id: M.PARTICLE.D50
+    name: 颗粒 D50(中位径)
+    aliases: [D50, 中位径, 中值粒径, 平均粒径D50, d50]
+    formula_id: F.D_PERCENTILE
+    unit: um
+    range: [0, 5000]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: particle_analysis, field: psd.d50_um }
+
+  - metric_id: M.PARTICLE.D90
+    name: 颗粒 D90
+    aliases: [D90, 粒径D90, 九十百分比粒径, d90]
+    formula_id: F.D_PERCENTILE
+    unit: um
+    range: [0, 5000]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: particle_analysis, field: psd.d90_um }
+
+  - metric_id: M.PARTICLE.MEAN_DIAMETER
+    name: 颗粒平均粒径
+    aliases: [平均粒径, 平均颗粒尺寸, mean diameter]
+    formula_id: F.D_EQ
+    unit: um
+    range: [0, 5000]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: particle_analysis, field: psd.mean_um }
+
+  - metric_id: M.PARTICLE.STD_DIAMETER
+    name: 粒径标准差
+    aliases: [粒径标准差, 粒径离散度]
+    formula_id: F.D_EQ
+    unit: um
+    range: [0, 5000]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: particle_analysis, field: psd.std_um }
+
+  # ---------- 孔洞 ----------
+  - metric_id: M.POROSITY.RATIO
+    name: 孔隙率
+    aliases: [孔隙率, 气孔率, 孔洞率, porosity]
+    formula_id: F.AREA_FRACTION
+    unit: percent
+    range: [0, 100]
+    applies_to: [coating, ndfeb, metal_powder]
+    produced_by: { tool: porosity_analysis, field: porosity_percent }
+    business_check: { max_warn: 25, msg: "烧结/涂层样品孔隙率超过 25%,请核对分割阈值" }
+
+  - metric_id: M.PORE.COUNT
+    name: 孔数
+    aliases: [孔数, 孔隙数, 孔洞数量, pore count]
+    formula_id: null
+    unit: count
+    range: [0, 1000000]
+    applies_to: [coating, ndfeb, metal_powder]
+    produced_by: { tool: porosity_analysis, field: pore_count }
+
+  - metric_id: M.PORE.D50
+    name: 孔径 D50
+    aliases: [孔径D50, 孔径中位值, 孔D50]
+    formula_id: F.D_PERCENTILE
+    unit: um
+    range: [0, 5000]
+    applies_to: [coating, ndfeb, metal_powder]
+    produced_by: { tool: porosity_analysis, field: pore_d50_um }
+
+  - metric_id: M.PORE.MAX_DIAMETER
+    name: 最大孔径
+    aliases: [最大孔径, 最大孔]
+    formula_id: F.D_EQ
+    unit: um
+    range: [0, 10000]
+    applies_to: [coating, ndfeb, metal_powder]
+    produced_by: { tool: porosity_analysis, field: pore_max_um }
+
+  # ---------- 球形度 ----------
+  - metric_id: M.SPHERICITY.PERIMETER
+    name: 球形度
+    aliases: [球形度, 球化度, 圆度, 球状度, sphericity, 球形程度]
+    formula_id: F.DA_DP
+    unit: dimensionless
+    range: [0, 1.15]
+    applies_to: [metal_powder]
+    produced_by: { tool: sphericity_analysis, field: sphericity_mean }
+    drilldown:
+      median: { field: sphericity_median }
+      std: { field: sphericity_std }
+      min: { field: sphericity_min }
+      max: { field: sphericity_max }
+    standards: [YS/T 1297, GB/T 37406-2019]
+    business_check: { min_warn: 0.5, msg: "球形度低于 0.5,疑似分割异常或图像质量问题" }
+
+  - metric_id: M.SPHERICITY.RATE
+    name: 球形率
+    aliases: [球形率, 球化率, 球形颗粒占比, sphericity rate]
+    formula_id: F.AR_THRESHOLD
+    unit: dimensionless
+    range: [0, 1]
+    applies_to: [metal_powder]
+    produced_by: { tool: sphericity_analysis, field: sphericity_rate }
+    standards: [YS/T 1297]
+    business_check: { max_warn: 0.99, msg: "球形率接近 1,请核对长宽比阈值是否过松" }
+
+  - metric_id: M.ASPECT_RATIO.MEAN
+    name: 长宽比均值
+    aliases: [长宽比, 长短轴之比, 轴比, aspect ratio, AR]
+    formula_id: F.FERET_RATIO
+    unit: dimensionless
+    range: [1, 50]
+    applies_to: [metal_powder, cathode_powder]
+    produced_by: { tool: sphericity_analysis, field: aspect_ratio_mean }
+
+  # ---------- 晶粒 / 显微组织 ----------
+  - metric_id: M.GRAIN.COUNT
+    name: 晶粒数
+    aliases: [晶粒数, 晶粒数量, 晶粒个数, grain count]
+    formula_id: null
+    unit: count
+    range: [0, 1000000]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: grain_stats.count }
+
+  - metric_id: M.GRAIN.SIZE.MEAN
+    name: 晶粒平均尺寸
+    aliases: [晶粒尺寸, 晶粒大小, 平均晶粒尺寸, 平均晶粒直径, grain size]
+    formula_id: F.D_EQ
+    unit: um
+    range: [0.01, 5000]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: grain_stats.diameter_mean_um }
+    drilldown:
+      max: { field: grain_stats.diameter_max_um }
+      min: { field: grain_stats.diameter_min_um }
+      std: { field: grain_stats.diameter_std_um }
+
+  - metric_id: M.GRAIN.SIZE.MAX
+    name: 晶粒最大尺寸
+    aliases: [最大晶粒尺寸, 最大晶粒, 粗晶]
+    formula_id: F.D_EQ
+    unit: um
+    range: [0.01, 5000]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: grain_stats.diameter_max_um }
+
+  - metric_id: M.GRAIN.SIZE.MIN
+    name: 晶粒最小尺寸
+    aliases: [最小晶粒尺寸, 最小晶粒, 细晶]
+    formula_id: F.D_EQ
+    unit: um
+    range: [0.01, 5000]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: grain_stats.diameter_min_um }
+
+  - metric_id: M.MATRIX.FRACTION
+    name: 主相体积分数
+    aliases: [主相体积分数, 主相含量, 主相分数, 基体相分数, 主相占比]
+    formula_id: F.AREA_FRACTION
+    unit: dimensionless
+    range: [0, 1]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: matrix_fraction }
+
+  - metric_id: M.GB.FRACTION
+    name: 晶界相体积分数
+    aliases: [晶界相体积分数, 晶界相含量, 富稀土相分数, 晶界相占比, 富钕相]
+    formula_id: F.AREA_FRACTION
+    unit: dimensionless
+    range: [0, 1]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: gb_fraction }
+
+  - metric_id: M.PORE.FRACTION
+    name: 孔洞体积分数
+    aliases: [孔洞体积分数, 孔洞分数, 孔洞占比, 孔洞含量]
+    formula_id: F.AREA_FRACTION
+    unit: dimensionless
+    range: [0, 1]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: pore_fraction }
+
+  - metric_id: M.GB.WIDTH.MEAN
+    name: 晶界相平均宽度
+    aliases: [晶界相尺寸, 晶界相宽度, 晶界相厚度, 富稀土相厚度, 晶界宽度]
+    formula_id: F.SKELETON_WIDTH
+    unit: um
+    range: [0, 100]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: grain_boundary.mean_width_um }
+
+  - metric_id: M.GB.CONTINUITY
+    name: 晶界相连通性
+    aliases: [晶界连续度, 晶界连续性, 晶界连通性]
+    formula_id: F.CONTINUITY
+    unit: dimensionless
+    range: [0, 1]
+    applies_to: [ndfeb]
+    produced_by: { tool: microstructure_analysis, field: grain_boundary.continuity }
+
+  # ---------- 膜厚 ----------
+  - metric_id: M.LAYER.COUNT
+    name: 层数
+    aliases: [层数, 涂层数, 膜层数, layer count]
+    formula_id: null
+    unit: count
+    range: [0, 100]
+    applies_to: [coating]
+    produced_by: { tool: thickness_analysis, field: layer_count }
+
+  - metric_id: M.LAYER.THICKNESS.MEAN
+    name: 膜厚均值
+    aliases: [膜厚, 涂层厚度, 层厚, 厚度, coating thickness, 包覆层厚度]
+    formula_id: F.LAYER_THICKNESS
+    unit: um
+    range: [0, 10000]
+    applies_to: [coating]
+    produced_by: { tool: thickness_analysis, field: "layers[0].thickness_um" }
+
+  - metric_id: M.LAYER.THICKNESS.CV
+    name: 膜厚变异系数
+    aliases: [厚度变异系数, 膜厚CV, 厚度均匀性]
+    formula_id: F.LAYER_THICKNESS
+    unit: percent
+    range: [0, 100]
+    applies_to: [coating]
+    produced_by: { tool: thickness_analysis, field: "layers[0].thickness_cv_percent" }
+    business_check: { max_warn: 5, msg: "膜厚变异系数超过 5%,界面可能倾斜或衬度异常" }
+
+  # ---------- 标定 / 拍摄条件(元数据型指标) ----------
+  - metric_id: M.CALIBRATION.PIXEL_SIZE
+    name: 像素尺寸
+    aliases: [标定, 像素尺寸, 比例尺, 分辨率, pixel size]
+    formula_id: null
+    unit: um_per_px
+    range: [0.000001, 100]
+    applies_to: [all]
+    produced_by: { any: true, field: pixel_size_um }
+
+  - metric_id: M.SEM.MAGNIFICATION
+    name: 放大倍数
+    aliases: [放大倍数, 倍率, 倍数, magnification]
+    formula_id: null
+    unit: times
+    range: [1, 1000000]
+    applies_to: [all]
+    produced_by: { any: true, field: mag }
+
+# ============================================================
+# 业务约束(机理护栏):跨指标或跨字段的一致性检查
+# ============================================================
+
+constraints:
+
+  - rule_id: C.MICROSTRUCTURE.SUM
+    description: 主相 + 晶界相 + 孔洞 ≈ 1
+    tool: microstructure_analysis
+    expression: "abs(matrix_fraction + gb_fraction + pore_fraction - 1) <= 0.01"
+    severity: error
+    message: "三相分数之和不等于 100%,分割失败,结果不可用"
+
+  - rule_id: C.MICROSTRUCTURE.GB_LIMIT
+    description: 烧结 NdFeB 晶界相通常不超过 20%
+    tool: microstructure_analysis
+    expression: "gb_fraction <= 0.20"
+    severity: warn
+    message: "晶界相分数偏高,请核对阈值(可能是把缺陷/腐蚀坑误判为晶界相)"
+
+  - rule_id: C.SPHERICITY.RATE_LE_MEAN
+    description: 球形率应与球形度大致同向(极高球形度却极低球形率可疑)
+    tool: sphericity_analysis
+    expression: "not (sphericity_mean > 0.95 and sphericity_rate < 0.5)"
+    severity: warn
+    message: "球形度高但球形率低,请核对长宽比阈值"
+
+  - rule_id: C.CALIBRATION.EXISTS
+    description: 未标定则 μm 量纲指标不可信
+    tool: all
+    expression: "pixel_size_um is not None"
+    severity: warn
+    message: "缺少像素标定,尺寸类结果不可比"

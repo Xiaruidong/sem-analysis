@@ -1,0 +1,92 @@
+# ============================================================
+# 公式口径字典(Formula Registry)
+# 每个指标必须绑定一个 formula_id;口径不同的数值不可直接比较
+# ============================================================
+
+version: 1.0
+
+formulas:
+
+  - formula_id: F.DA_DP
+    name: 周长法球形度
+    expression: "S = Da/Dp = 2*sqrt(pi*A)/P"
+    definition: |
+      Da 为与颗粒投影面积 A 相等的圆直径(sqrt(4A/pi)),
+      Dp 为与投影周长 P 相等的圆直径(P/pi)。
+      两者之比即圆度平方根,完美圆形 S=1。
+    inputs: [area_um2, perimeter_um]
+    range: [0, 1.15]
+    note: |
+      实测可略超 1(本次数据最大 1.1165):像素化边界会使周长测量偏小,
+      小颗粒尤甚。上限按 1.15 放宽,超过则视为测量异常。
+    equivalent_to: [F.CIRCULARITY]
+    standards: [YS/T 1297, GB/T 37406-2019]
+    reference: "Wadell(1932) 球形度二维投影实现;ISO 9276-6 形状因子族"
+
+  - formula_id: F.CIRCULARITY
+    name: 圆度
+    expression: "C = 4*pi*A / P^2"
+    definition: "与 F.DA_DP 等价(为其平方),数值上更小"
+    inputs: [area_um2, perimeter_um]
+    range: [0, 1.32]
+    equivalent_to: [F.DA_DP]
+    note: "CLEMEX 等软件常直接用该式;与 F.DA_DP 混用会造成系统性偏差(约 3~6%)"
+
+  - formula_id: F.AR_THRESHOLD
+    name: 球形率(阈值法)
+    expression: "rate = count(AR <= t) / count(all),  AR = Feret_max/Feret_min"
+    definition: "长宽比不超过阈值 t 的颗粒数占比,常规 t=1.2"
+    inputs: [feret_max_um, feret_min_um]
+    parameters:
+      ar_threshold: { default: 1.2, range: [1.0, 2.0] }
+    range: [0, 1]
+    standards: [YS/T 1297]
+
+  - formula_id: F.D_EQ
+    name: 等效圆直径(面积当量)
+    expression: "D = sqrt(4*A/pi)"
+    inputs: [area_um2]
+    standards: [ISO 9276-1, GB/T 13221]
+
+  - formula_id: F.FERET_RATIO
+    name: 长宽比
+    expression: "AR = Feret_max / Feret_min"
+    inputs: [feret_max_um, feret_min_um]
+
+  - formula_id: F.D_PERCENTILE
+    name: 粒度分布特征值
+    expression: "D10/D50/D90 = 累积分布 10%/50%/90% 分位直径"
+    inputs: [equiv_diameter_um]
+    standards: [ISO 9276-1, GB/T 13221]
+
+  - formula_id: F.AREA_FRACTION
+    name: 面分数(体视学)
+    expression: "f = 相面积 / 视场有效面积"
+    definition: "基于 Delesse 原理,随机截面上面分数无偏估计体积分数"
+    inputs: [pore_area_px, gb_area_px, matrix_area_px]
+    range: [0, 1]
+    standards: [GB/T 15749]
+    note: "细于分辨率的薄晶界会系统性低估,报告需注明"
+
+  - formula_id: F.SKELETON_WIDTH
+    name: 骨架宽度法
+    expression: "w = 2 * EDT_skeleton"
+    definition: |
+      对晶界相做骨架化,骨架处到相边界的距离变换值乘 2 即局部宽度;
+      取中位数作为该相的平均宽度。
+    inputs: [gb_mask]
+
+  - formula_id: F.CONTINUITY
+    name: 连通性指数
+    expression: "c = 最大连通域面积 / 相总面积"
+    definition: |
+      闭运算桥接阈值断点后计算。c>0.7 判沿晶连续,
+      0.3<c<=0.7 判部分连续,c<=0.3 判局部聚集(三角晶界为主)。
+    inputs: [gb_mask]
+    range: [0, 1]
+
+  - formula_id: F.LAYER_THICKNESS
+    name: 膜厚多点统计
+    expression: "t = mean(逐列界面间距), CV = std/mean*100%"
+    inputs: [boundary_rows]
+    note: "逐列亚像素定位 + MAD 外剔 + 线性拟合吸收界面倾斜"

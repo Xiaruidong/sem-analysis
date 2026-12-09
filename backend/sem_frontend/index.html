@@ -9,18 +9,57 @@
   h1 { font-size: 20px; margin-bottom: 16px; }
   .panel { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
   .panel h2 { font-size: 15px; margin-bottom: 12px; color: #1a6dcc; }
+
+  /* 一级:材料 Tab */
+  .mat-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .mat-tab { padding: 9px 22px; border-radius: 6px; background: #fff; border: 1px solid #d5dbe3;
+             cursor: pointer; font-size: 14px; color: #555; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .mat-tab.active { background: #1a6dcc; color: #fff; border-color: #1a6dcc; font-weight: 600; }
+
+  /* 二级:模块 Tab */
+  .mod-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid #eef1f5; padding-bottom: 10px; }
+  .mod-tab { padding: 8px 18px; border-radius: 5px; cursor: pointer; font-size: 14px; color: #666; border: 1px solid transparent; }
+  .mod-tab.active { color: #1a6dcc; border-color: #1a6dcc; background: #f0f6ff; font-weight: 600; }
+  .mod-desc { font-size: 12.5px; color: #888; margin: -6px 0 12px; }
+
+  /* 三级:参数组卡片 */
+  .group-card { border: 1px solid #e8ecf1; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+  .group-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #f7f9fc;
+                font-size: 13.5px; font-weight: 600; color: #2c3e50; cursor: default; }
+  .group-head .fold { cursor: pointer; color: #9aa5b1; font-size: 12px; user-select: none; }
+  .group-body { display: flex; gap: 14px 22px; flex-wrap: wrap; padding: 12px 14px; }
+  .group-card.collapsed .group-body { display: none; }
+
+  /* 四级:参数项 */
+  .field { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 200px; }
+  .field > label { color: #4a5568; white-space: nowrap; }
+  .field .unit { color: #999; font-size: 12px; }
+  .field input[type=number] { width: 82px; padding: 5px 7px; border: 1px solid #ccc; border-radius: 5px; }
+  .field select { padding: 5px 8px; border: 1px solid #ccc; border-radius: 5px; max-width: 240px; }
+  .field .opt-desc { color: #999; font-size: 12px; }
+  .badge-rec { display: inline-block; font-size: 10.5px; color: #1a7f37; border: 1px solid #1a7f37;
+               border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+  .switch { position: relative; width: 34px; height: 18px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch i { position: absolute; inset: 0; background: #cfd6df; border-radius: 10px; transition: .15s; cursor: pointer; }
+  .switch i::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+                     background: #fff; top: 2px; left: 2px; transition: .15s; }
+  .switch input:checked + i { background: #1a6dcc; }
+  .switch input:checked + i::after { left: 18px; }
+  .help { color: #b9c2cc; cursor: help; font-size: 12px; }
+
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
   input[type=text] { flex: 1; min-width: 320px; padding: 7px 10px; border: 1px solid #ccc; border-radius: 5px; }
   button { padding: 7px 18px; border: none; border-radius: 5px; background: #1a6dcc; color: #fff; cursor: pointer; }
   button:disabled { background: #aaa; cursor: not-allowed; }
   button.ghost { background: #fff; color: #1a6dcc; border: 1px solid #1a6dcc; }
-  label.chk { display: flex; align-items: center; gap: 4px; font-size: 13px; }
-  select, input[type=number] { padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; }
+
   .image-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 8px; }
   .img-item { padding: 5px 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 13px; cursor: pointer; user-select: none; background: #fafafa; }
   .img-item.sel { background: #1a6dcc; color: #fff; border-color: #1a6dcc; }
   .img-item .warn { color: #e67e22; }
   .img-item.sel .warn { color: #ffd; }
+
   .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
   .stat-card { background: #f6f9ff; border-radius: 6px; padding: 10px 18px; text-align: center; min-width: 100px; }
   .stat-card .v { font-size: 20px; font-weight: 600; color: #1a6dcc; }
@@ -37,12 +76,14 @@
 </style>
 </head>
 <body>
-<h1>SEM 图像定量分析（颗粒形貌 / 粒度分布）</h1>
+<h1>SEM 图像定量分析（颗粒形貌 / 粒度分布 / 膜厚 / 孔隙）</h1>
+
+<div class="mat-tabs" id="matTabs"></div>
 
 <div class="panel">
   <h2>1. 选择图像目录</h2>
   <div class="row">
-    <input type="text" id="dir" value="D:\vue_project\jinxiangshibie\SEM">
+    <input type="text" id="dir">
     <button onclick="listImages()">浏览</button>
   </div>
   <div class="image-grid" id="imgList"></div>
@@ -55,38 +96,9 @@
 
 <div class="panel">
   <h2>2. 分析类型与参数</h2>
-  <div class="row">
-    <label>分析类型:
-      <select id="analysisType">
-        <option value="particles">① 粉末颗粒统计（颗粒数/D10/D50/D90）</option>
-        <option value="thickness">② 涂层/膜厚（截面层厚）</option>
-        <option value="porosity">③ 孔隙参数（孔隙率/孔径分布）</option>
-      </select>
-    </label>
-    <label>手工标定(μm/px，缺元数据时填): <input type="number" id="manualPx" step="0.001" style="width:90px" title="例: 10μm标尺占37px 则填 0.27"></label>
-    <span id="particleParams">
-    <label class="chk"><input type="checkbox" id="quick" checked> 快速模式（跳过 Feret，仅圈颗粒+等效直径）</label>
-    <label class="chk"><input type="checkbox" id="watershed" checked> 分水岭拆分粘连颗粒</label>
-    <label class="chk"><input type="checkbox" id="annotate" checked> 生成轮廓标注图</label>
-    <label>颗粒明暗:
-      <select id="brightness"><option value="bright">亮（常规 SE 像）</option><option value="dark">暗（孔洞/凹坑）</option></select>
-    </label>
-    <label>二值化方法:
-      <select id="method"><option value="gradient">梯度分水岭（推荐·紧密堆积粉体）</option><option value="otsu">Otsu 全局阈值</option><option value="gap">缝隙法（低对比度）</option></select>
-    </label>
-    <label>最小面积(px): <input type="number" id="minArea" value="150" style="width:70px"></label>
-    <label>最小粒径(μm): <input type="number" id="minDiam" value="0.5" step="0.1" style="width:60px"></label>
-    <label>直方图bin数: <input type="number" id="bins" value="20" style="width:60px"></label>
-    </span>
-    <span id="porosityParams" style="display:none">
-      <label>二值化:
-        <select id="poreMethod"><option value="fixed">固定阈值（黑色占比）</option><option value="otsu">Otsu</option><option value="adaptive">局部自适应</option></select>
-      </label>
-      <label>灰度阈值(<黑色为孔): <input type="number" id="poreThresh" value="100" style="width:60px"></label>
-      <label>最小孔径(μm): <input type="number" id="minPore" value="0.2" step="0.05" style="width:60px"></label>
-      <label>直方图bin数: <input type="number" id="poreBins" value="20" style="width:60px"></label>
-    </span>
-  </div>
+  <div class="mod-tabs" id="modTabs"></div>
+  <div class="mod-desc" id="modDesc"></div>
+  <div id="paramArea"></div>
   <button id="runBtn" onclick="runAnalysis()">开始分析</button>
   <div id="status"></div>
 </div>
@@ -95,27 +107,391 @@
   <h2>3. 分析结果</h2>
   <div class="stats" id="overallStats"></div>
   <div class="flex2">
-    <div><h3 style="font-size:14px;margin-bottom:6px">粒度分布直方图 + 累积曲线</h3><canvas id="histChart" width="640" height="320"></canvas></div>
+    <div><h3 style="font-size:14px;margin-bottom:6px" id="histTitle">粒度分布直方图 + 累积曲线</h3><canvas id="histChart" width="640" height="320"></canvas></div>
     <div><h3 style="font-size:14px;margin-bottom:6px">每张图统计</h3>
       <div style="max-height:320px;overflow:auto"><table id="imgTable"></table></div>
     </div>
   </div>
-  <h3 style="font-size:14px;margin:12px 0 6px">轮廓标注图（点击看大图）</h3>
+  <h3 style="font-size:14px;margin:12px 0 6px">标注图（点击看大图）</h3>
   <div class="result-imgs" id="annotatedImgs"></div>
 </div>
 
 <script>
+/* ============================================================
+ * 选项配置(四级:材料 → 模块 → 参数组 → 参数项)
+ * 页面渲染与参数收集全部由本配置驱动,扩展新模块/材料只需在此增改
+ * ============================================================ */
+
+/* 三级结构:模块库(全局唯一定义) */
+const MODULE_LIBRARY = {
+  particle: {
+    name: '粉末颗粒统计', endpoint: '/api/sem/analyze',
+    description: '颗粒数 / 等效直径 / 长径比 / 圆度 / 粒度分布 D10·D50·D90',
+    groups: [
+      { code: 'segmentation', name: '分割设置', fields: [
+        { code: 'method', label: '分割方法', widget: 'select', default: 'gradient',
+          tooltip: '紧密堆积粉体选梯度分水岭;颗粒与背景衬度差异大时 Otsu 即可',
+          options: [
+            { value: 'gradient', label: '梯度分水岭', recommended: true, desc: '适合紧密堆积粉体' },
+            { value: 'otsu',     label: 'Otsu 全局阈值', desc: '双峰直方图,衬度差异大' },
+            { value: 'gap',      label: '缝隙法', desc: '低对比度颗粒' },
+          ] },
+        { code: 'brightness', label: '颗粒极性', widget: 'select', default: 'bright',
+          options: [
+            { value: 'bright', label: '亮颗粒', desc: '常规二次电子像' },
+            { value: 'dark',   label: '暗颗粒', desc: '孔洞 / 凹坑形态' },
+          ] },
+        { code: 'watershed_split', label: '拆分粘连颗粒', widget: 'switch', default: true,
+          tooltip: '分水岭算法拆分互相接触的颗粒' },
+      ]},
+      { code: 'filter', name: '过滤条件', fields: [
+        { code: 'min_area_px', label: '最小面积', widget: 'number', default: 150, unit: 'px',
+          tooltip: '过滤边缘纹理碎片' },
+        { code: 'min_diameter_um', label: '最小粒径', widget: 'number', default: 0.5, unit: 'μm', step: 0.1 },
+      ]},
+      { code: 'output', name: '统计与输出', collapsed: true, fields: [
+        { code: 'quick', label: '快速模式', widget: 'switch', default: false,
+          tooltip: '跳过 Feret 测量,仅输出等效直径' },
+        { code: 'annotate', label: '生成标注图', widget: 'switch', default: true },
+        { code: 'bins', label: '直方图分箱数', widget: 'number', default: 20 },
+      ]},
+    ],
+  },
+  thickness: {
+    name: '涂层 / 膜厚', endpoint: '/api/sem/thickness',
+    description: '截面层结构识别 · 亚像素边界 · 多点统计(均值 ± 标准差 / CV)',
+    groups: [
+      { code: 'interface', name: '界面设置', fields: [
+        { code: 'orientation', label: '界面方向', widget: 'select', default: 'auto',
+          tooltip: '界面不水平时可指定方向,或先旋转图像',
+          options: [
+            { value: 'auto',       label: '自动判断', recommended: true },
+            { value: 'horizontal', label: '水平界面', desc: '厚度沿竖直方向测量' },
+            { value: 'vertical',   label: '竖直界面', desc: '厚度沿水平方向测量' },
+          ] },
+      ]},
+    ],
+  },
+  porosity: {
+    name: '孔隙参数', endpoint: '/api/sem/porosity',
+    description: '2D 面分析法 · 孔隙率 / 孔数 / 孔径分布 D10·D50·D90',
+    groups: [
+      { code: 'binarization', name: '二值化设置', fields: [
+        { code: 'method', label: '二值化方法', widget: 'select', default: 'fixed',
+          options: [
+            { value: 'fixed',    label: '固定阈值', recommended: true, desc: '直观可控' },
+            { value: 'otsu',     label: 'Otsu 全局', desc: '双峰直方图' },
+            { value: 'adaptive', label: '局部自适应', desc: '衬度不均匀图像' },
+          ] },
+        { code: 'threshold', label: '灰度阈值', widget: 'number', default: 100,
+          tooltip: '低于该灰度判为孔',
+          visibleWhen: { field: 'method', in: ['fixed'] } },
+        { code: 'sensitivity', label: '灵敏度', widget: 'number', default: 12,
+          tooltip: '低于局部均值多少灰度判为孔',
+          visibleWhen: { field: 'method', in: ['adaptive'] } },
+      ]},
+      { code: 'filter', name: '过滤与统计', fields: [
+        { code: 'min_diameter_um', label: '最小孔径', widget: 'number', default: 0.2, unit: 'μm', step: 0.05 },
+        { code: 'bins', label: '直方图分箱数', widget: 'number', default: 20 },
+      ]},
+    ],
+  },
+  sphericity: {
+    name: '球形度分析', endpoint: '/api/sem/sphericity',
+    description: '球形度（周长法 Da/Dp）· 球形率（长宽比 ≤ 阈值占比）· 逐视场汇总，无需像素标定',
+    groups: [
+      { code: 'segmentation', name: '分割设置', fields: [
+        { code: 'brightness', label: '颗粒极性', widget: 'select', default: 'bright',
+          options: [
+            { value: 'bright', label: '亮颗粒', recommended: true, desc: '常规二次电子像' },
+            { value: 'dark',   label: '暗颗粒', desc: '孔洞 / 凹坑形态' },
+          ] },
+        { code: 'h_abs', label: '粘连拆分强度', widget: 'number', default: 0, step: 1,
+          tooltip: '0 = 自动。数值越大越不容易把一颗颗粒拆成多块；颗粒被过度拆分时调大，欠拆分时调小' },
+        { code: 'min_area_px', label: '最小颗粒面积', widget: 'number', default: 20, unit: 'px',
+          tooltip: '过滤噪声碎片；报表含极小颗粒时可适当调小' },
+      ]},
+      { code: 'judge', name: '判定与输出', fields: [
+        { code: 'ar_threshold', label: '球形率阈值', widget: 'number', default: 1.2, step: 0.1,
+          tooltip: '长宽比 ≤ 该值的颗粒计为球形（常规取 1.2）' },
+        { code: 'bins', label: '直方图分箱数', widget: 'number', default: 20 },
+      ]},
+    ],
+  },
+  microstructure: {
+    name: '显微组织定量', endpoint: '/api/sem/microstructure',
+    description: '稀土永磁 BSE 图 · 晶粒尺寸（均值/最大/最小）· 主相/晶界相/孔洞体积分数 · 晶界相宽度与分布状态',
+    groups: [
+      { code: 'phase', name: '相分割设置', fields: [
+        { code: 'gb_polarity', label: '晶界相衬度', widget: 'select', default: 'bright',
+          tooltip: 'BSE 中富稀土相平均原子序数高、偏亮；衬度反常图选"较暗"',
+          options: [
+            { value: 'bright', label: '较亮（常规富稀土相）', recommended: true },
+            { value: 'dark',   label: '较暗（衬度反常）' },
+          ] },
+        { code: 't_pore', label: '孔洞灰度上限', widget: 'number', default: 0,
+          tooltip: '0 = 自动（multi-Otsu）。孔洞比主相暗，该值以下判为孔洞候选' },
+        { code: 't_gb', label: '晶界相灰度下限', widget: 'number', default: 0,
+          tooltip: '0 = 自动。该值以上判为晶界相候选' },
+      ]},
+      { code: 'grain', name: '晶粒测量', fields: [
+        { code: 'h_abs', label: '粘连拆分强度', widget: 'number', default: 0,
+          tooltip: '0 = 自动。晶粒被拆得过碎（颗数偏多）时调大；粘连未拆开时调小' },
+        { code: 'min_grain_area_px', label: '最小晶粒面积', widget: 'number', default: 200, unit: 'px' },
+      ]},
+    ],
+  },
+};
+
+/* 一级:材料分类(subDir 相对 DATA_ROOT;部署到服务器只需在 .env 配 DATA_ROOT) */
+const MATERIAL_SCHEMA = [
+  {
+    code: 'cathode', name: '正极材料',
+    subDir: '20260904-0901382',
+    paramOverrides: { method: 'gradient', brightness: 'bright' },
+    modules: [ { ref: 'particle' }, { ref: 'sphericity' }, { ref: 'porosity', paramOverrides: { min_diameter_um: 1.0 } } ],
+  },
+  {
+    code: 'anode', name: '负极材料',
+    subDir: 'anode',
+    paramOverrides: { method: 'gradient', brightness: 'bright', min_diameter_um: 5 },
+    modules: [ { ref: 'particle' }, { ref: 'sphericity' }, { ref: 'porosity' } ],
+  },
+  {
+    code: 'coating', name: '涂层 / 截面样品',
+    subDir: '20261012-Chery-ChenJun-SEM',
+    paramOverrides: {},
+    modules: [ { ref: 'thickness', paramOverrides: { orientation: 'horizontal' } }, { ref: 'porosity' } ],
+  },
+  {
+    code: 'powder', name: '球形粉体(增材)',
+    subDir: '球形度计算',
+    paramOverrides: { ar_threshold: 1.2, h_abs: 0 },
+    modules: [ { ref: 'sphericity', paramOverrides: {} }, { ref: 'particle' } ],
+  },
+  {
+    code: 'ndfeb', name: '稀土永磁(NdFeB)',
+    subDir: '20260904-0901382',
+    paramOverrides: { gb_polarity: 'bright' },
+    modules: [ { ref: 'microstructure' }, { ref: 'particle' } ],
+  },
+  {
+    code: 'other', name: '其他 / 自选目录',
+    subDir: '',
+    paramOverrides: {},
+    modules: [ { ref: 'particle' }, { ref: 'sphericity' }, { ref: 'thickness' }, { ref: 'porosity' } ],
+  },
+];
+
+/* 运行环境:服务端下发的数据根目录(未配置时回退到浏览器记住的目录) */
+let DATA_ROOT = '';
+
+function joinPath(a, b) {
+  if (!a) return b || '';
+  const sep = a.includes('\\') ? '\\' : '/';
+  const base = a.replace(/[\\/]+$/, '');
+  if (!b) return base;
+  return base + sep + b;
+}
+
+function materialDir(m) {
+  if (DATA_ROOT) return joinPath(DATA_ROOT, m.subDir);
+  // 未配置根目录时无可用绝对路径,交给用户手填(记住上次目录)
+  return localStorage.getItem('sem_last_dir') || '';
+}
+
+/* 跨模块共享参数组(渲染时插入到模块参数组之前) */
+const SHARED_GROUPS = [
+  { code: 'calibration', name: '标定设置', fields: [
+    { code: 'pixel_size_um', label: '手工标定', widget: 'number', step: 0.001, unit: 'μm/px',
+      placeholder: '缺元数据时填写', tooltip: '例: 10μm 标尺占 37px 则填 0.27;留空则自动读取元数据' },
+  ]},
+];
+
+/* ============================================================
+ * 状态与渲染
+ * ============================================================ */
 const API = '';
 let images = [];
 const selected = new Set();
+let curMaterial = MATERIAL_SCHEMA[0];
+let curModuleRef = curMaterial.modules[0];
 
-document.getElementById('analysisType').onchange = function () {
-  document.getElementById('particleParams').style.display = this.value === 'particles' ? '' : 'none';
-  document.getElementById('porosityParams').style.display = this.value === 'porosity' ? '' : 'none';
-};
+function $(id) { return document.getElementById(id); }
 
+function renderMaterialTabs() {
+  $('matTabs').innerHTML = '';
+  for (const m of MATERIAL_SCHEMA) {
+    const t = document.createElement('div');
+    t.className = 'mat-tab' + (m === curMaterial ? ' active' : '');
+    t.textContent = m.name;
+    t.onclick = () => {
+      curMaterial = m;
+      curModuleRef = m.modules[0];
+      // 有 DATA_ROOT 时按材料子目录定位;自选目录保留用户当前输入
+      if (DATA_ROOT || m.subDir) $('dir').value = materialDir(m);
+      renderMaterialTabs(); renderModuleTabs(); renderParams(); listImages();
+    };
+    $('matTabs').appendChild(t);
+  }
+}
+
+function renderModuleTabs() {
+  $('modTabs').innerHTML = '';
+  for (const ref of curMaterial.modules) {
+    const mod = MODULE_LIBRARY[ref.ref];
+    const t = document.createElement('div');
+    t.className = 'mod-tab' + (ref === curModuleRef ? ' active' : '');
+    t.textContent = mod.name;
+    t.onclick = () => { curModuleRef = ref; renderModuleTabs(); renderParams(); };
+    $('modTabs').appendChild(t);
+  }
+  $('modDesc').textContent = MODULE_LIBRARY[curModuleRef.ref].description;
+}
+
+/* 收集某字段的当前值(供联动规则判断) */
+function fieldValue(f) {
+  const el = $('f_' + f.code);
+  if (!el) return f.default;
+  if (f.widget === 'switch') return el.checked;
+  if (f.widget === 'number') return el.value === '' ? null : +el.value;
+  return el.value;
+}
+
+/* 判断字段是否应显示(联动规则) */
+function fieldVisible(f) {
+  if (!f.visibleWhen) return true;
+  const dep = $('f_' + f.visibleWhen.field);
+  return dep && f.visibleWhen.in.includes(dep.value);
+}
+
+function renderParams() {
+  const mod = MODULE_LIBRARY[curModuleRef.ref];
+  const overrides = Object.assign({}, curMaterial.paramOverrides, curModuleRef.paramOverrides || {});
+  const area = $('paramArea');
+  area.innerHTML = '';
+  for (const g of [...SHARED_GROUPS, ...mod.groups]) {
+    const card = document.createElement('div');
+    card.className = 'group-card' + (g.collapsed ? ' collapsed' : '');
+    const head = document.createElement('div');
+    head.className = 'group-head';
+    if (g.collapsed) {
+      const fold = document.createElement('span');
+      fold.className = 'fold'; fold.textContent = '▸ 展开';
+      fold.onclick = () => { card.classList.toggle('collapsed'); fold.textContent = card.classList.contains('collapsed') ? '▸ 展开' : '▾ 收起'; };
+      head.appendChild(fold);
+    }
+    head.appendChild(document.createTextNode(g.name));
+    card.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'group-body';
+    for (const f of g.fields) {
+      body.appendChild(buildField(f, overrides));
+    }
+    card.appendChild(body);
+    area.appendChild(card);
+  }
+  refreshVisibility();
+}
+
+function buildField(f, overrides) {
+  const wrap = document.createElement('div');
+  wrap.className = 'field'; wrap.id = 'w_' + f.code;
+  const lab = document.createElement('label');
+  lab.textContent = f.label;
+  wrap.appendChild(lab);
+
+  let input;
+  if (f.widget === 'select') {
+    input = document.createElement('select');
+    for (const o of f.options) {
+      const op = document.createElement('option');
+      op.value = o.value;
+      op.textContent = o.label + (o.recommended ? '  ★推荐' : '') + (o.desc ? '（' + o.desc + '）' : '');
+      input.appendChild(op);
+    }
+    input.value = overrides[f.code] ?? f.default;
+    input.onchange = refreshVisibility;
+  } else if (f.widget === 'number') {
+    input = document.createElement('input');
+    input.type = 'number';
+    if (f.step) input.step = f.step;
+    if (f.placeholder) input.placeholder = f.placeholder;
+    input.value = overrides[f.code] ?? f.default ?? '';
+  } else if (f.widget === 'switch') {
+    input = document.createElement('label');
+    input.className = 'switch';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'f_' + f.code;
+    cb.checked = overrides[f.code] ?? f.default ?? false;
+    const i = document.createElement('i');
+    input.appendChild(cb); input.appendChild(i);
+    cb.onchange = refreshVisibility;
+    wrap.appendChild(input);
+    if (f.tooltip) addHelp(wrap, f.tooltip);
+    return wrap;
+  } else { // text
+    input = document.createElement('input');
+    input.type = 'text';
+    input.value = overrides[f.code] ?? f.default ?? '';
+  }
+  input.id = 'f_' + f.code;
+  wrap.appendChild(input);
+  if (f.unit) { const u = document.createElement('span'); u.className = 'unit'; u.textContent = f.unit; wrap.appendChild(u); }
+  if (f.tooltip) addHelp(wrap, f.tooltip);
+  return wrap;
+}
+
+function addHelp(wrap, tip) {
+  const h = document.createElement('span');
+  h.className = 'help'; h.textContent = '?'; h.title = tip;
+  wrap.appendChild(h);
+}
+
+function refreshVisibility() {
+  const mod = MODULE_LIBRARY[curModuleRef.ref];
+  for (const g of [...SHARED_GROUPS, ...mod.groups]) {
+    for (const f of g.fields) {
+      const w = $('w_' + f.code);
+      if (w) w.style.display = fieldVisible(f) ? '' : 'none';
+    }
+  }
+}
+
+/* 按配置收集参数,直接组装成接口请求体 */
+function collectBody() {
+  const mod = MODULE_LIBRARY[curModuleRef.ref];
+  const body = { image_paths: [...selected] };
+  for (const g of [...SHARED_GROUPS, ...mod.groups]) {
+    for (const f of g.fields) {
+      if (!fieldVisible(f)) continue;
+      const el = $('f_' + f.code);
+      if (!el) continue;
+      let v;
+      if (f.widget === 'switch') v = el.checked;
+      else if (f.widget === 'number') v = el.value === '' ? null : +el.value;
+      else v = el.value;
+      if (v !== null && v !== undefined) body[f.code] = v;
+      // h_abs=0 表示"自动",不传给后端(保持 None)
+      if (f.code === 'h_abs' && (!v || v <= 0)) delete body.h_abs;
+      if ((f.code === 't_pore' || f.code === 't_gb') && (!v || v <= 0)) delete body[f.code];
+      // 颗粒分析接口的标注图开关字段名
+      if (f.code === 'annotate') body.save_annotated = v;
+    }
+  }
+  delete body.annotate;
+  return body;
+}
+
+/* ============================================================
+ * 图像目录 / 分析执行(原逻辑,参数来源改为配置收集)
+ * ============================================================ */
 async function listImages() {
-  const dir = document.getElementById('dir').value.trim();
+  const dir = $('dir').value.trim();
+  if (!dir) { alert('请先填写图像目录'); return; }
+  localStorage.setItem('sem_last_dir', dir);
   const r = await fetch(API + '/api/sem/list_images', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({directory: dir, recursive: true})
@@ -127,7 +503,7 @@ async function listImages() {
 }
 
 function renderList() {
-  const el = document.getElementById('imgList');
+  const el = $('imgList');
   el.innerHTML = '';
   for (const img of images) {
     const d = document.createElement('div');
@@ -137,76 +513,57 @@ function renderList() {
     d.onclick = () => { selected.has(img.path) ? selected.delete(img.path) : selected.add(img.path); renderList(); };
     el.appendChild(d);
   }
-  document.getElementById('selCount').textContent = `已选 ${selected.size} / ${images.length} 张`;
+  $('selCount').textContent = `已选 ${selected.size} / ${images.length} 张`;
 }
 
 function selectAll(on) { images.forEach(i => on ? selected.add(i.path) : selected.delete(i.path)); renderList(); }
 
 async function runAnalysis() {
   if (!selected.size) { alert('请先选择图像'); return; }
-  const btn = document.getElementById('runBtn');
+  const btn = $('runBtn');
   btn.disabled = true;
-  const type = document.getElementById('analysisType').value;
-  document.getElementById('status').textContent = '分析中...';
+  const type = curModuleRef.ref;
+  $('status').textContent = '分析中...';
   const t0 = Date.now();
   try {
-    let url, body;
-    if (type === 'particles') {
-      url = '/api/sem/analyze';
-      body = {
-        image_paths: [...selected],
-        quick: document.getElementById('quick').checked,
-        watershed_split: document.getElementById('watershed').checked,
-        save_annotated: document.getElementById('annotate').checked,
-        brightness: document.getElementById('brightness').value,
-        method: document.getElementById('method').value,
-        min_area_px: +document.getElementById('minArea').value,
-        min_diameter_um: +document.getElementById('minDiam').value || null,
-        bins: +document.getElementById('bins').value,
-        pixel_size_um: +document.getElementById('manualPx').value || null,
-      };
-    } else if (type === 'thickness') {
-      url = '/api/sem/thickness';
-      body = { image_paths: [...selected], orientation: 'auto', pixel_size_um: +document.getElementById('manualPx').value || null };
-    } else {
-      url = '/api/sem/porosity';
-      body = {
-        image_paths: [...selected],
-        method: document.getElementById('poreMethod').value,
-        threshold: +document.getElementById('poreThresh').value,
-        min_diameter_um: +document.getElementById('minPore').value,
-        pixel_size_um: +document.getElementById('manualPx').value || null,
-        bins: +document.getElementById('poreBins').value,
-      };
-    }
+    const body = collectBody();
+    const url = MODULE_LIBRARY[type].endpoint;
     const r = await fetch(API + url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(await r.text());
     const j = await r.json();
-    if (type === 'particles') showParticles(j); else showStruct(j, type);
-    document.getElementById('status').textContent =
+    if (type === 'particle') showParticles(j);
+    else if (type === 'sphericity') showSphericity(j);
+    else if (type === 'microstructure') showMicrostructure(j);
+    else showStruct(j, type);
+    $('status').textContent =
       `完成：${j.image_count} 张，耗时 ${((Date.now()-t0)/1000).toFixed(1)}s` +
       (j.errors.length ? `；失败 ${j.errors.length} 张` : '');
   } catch (e) {
     alert('分析失败: ' + e.message);
-    document.getElementById('status').textContent = '';
+    $('status').textContent = '';
   } finally { btn.disabled = false; }
 }
 
+/* ============================================================
+ * 结果展示(原逻辑)
+ * ============================================================ */
 function showStruct(j, type) {
-  document.getElementById('resultPanel').style.display = '';
-  const box = document.getElementById('imgTable');
-  const statBox = document.getElementById('overallStats');
-  const imgs = document.getElementById('annotatedImgs');
+  $('resultPanel').style.display = '';
+  const box = $('imgTable');
+  const statBox = $('overallStats');
+  const imgs = $('annotatedImgs');
   imgs.innerHTML = '';
   if (type === 'thickness') {
     statBox.innerHTML = '';
-    const rows = ['<tr><th>图像</th><th>层号</th><th>厚度(μm)</th><th>行区间</th><th>灰度均值</th><th>标定(μm/px)</th></tr>'];
+    $('histTitle').textContent = '—';
+    $('histChart').getContext('2d').clearRect(0,0,9999,9999);
+    const rows = ['<tr><th>图像</th><th>层号</th><th>厚度均值±标准差 (μm)</th><th>CV (%)</th><th>采样列数</th><th>标定(μm/px)</th></tr>'];
     for (const r of j.results) for (const l of r.layers) {
-      rows.push(`<tr><td>${r.title || ''}</td><td>L${l.layer_index}</td><td>${l.thickness_um}</td><td>${l.row_start}-${l.row_end}</td><td>${l.mean_gray}±${l.gray_std}</td><td>${r.pixel_size_um}</td></tr>`);
+      rows.push(`<tr><td>${r.title || ''}</td><td>L${l.layer_index}</td><td>${l.thickness_um} ± ${l.thickness_std_um}</td><td>${l.thickness_cv_percent ?? '-'}</td><td>${l.sample_columns}</td><td>${r.pixel_size_um}</td></tr>`);
     }
     box.innerHTML = rows.join('');
-    document.getElementById('histChart').getContext('2d').clearRect(0,0,9999,9999);
   } else {
+    $('histTitle').textContent = '孔径分布直方图';
     const first = j.results[0] || {};
     const cards = [
       ['孔隙率 (%)', first.porosity_percent], ['孔数', first.pore_count],
@@ -228,14 +585,146 @@ function showStruct(j, type) {
 function addAnnoImg(path, title) {
   if (!path) return;
   const img = document.createElement('img');
-  img.src = API + '/results/sem/annotated/' + path.split(/[\\\\/]/).pop();
+  img.src = annoUrl(path);
   img.title = title || '';
   img.onclick = () => window.open(img.src);
-  document.getElementById('annotatedImgs').appendChild(img);
+  $('annotatedImgs').appendChild(img);
+}
+
+/* 标注图 URL(文件名可能含空格/中文,必须做 URL 编码) */
+function basenameOf(p) {
+  const s = String(p);
+  for (let i = s.length - 1; i >= 0; i--) {
+    const c = s.charCodeAt(i);
+    if (c === 47 || c === 92) return s.slice(i + 1);   // '/' 或 '\'
+  }
+  return s;
+}
+
+function annoUrl(path) {
+  if (!path) return '';
+  return API + '/results/sem/annotated/' + encodeURIComponent(basenameOf(path));
+}
+
+/* 显微组织定量结果:三相分数 + 晶粒统计 + 晶界相指标 */
+function showMicrostructure(j) {
+  $('resultPanel').style.display = '';
+  const ov = j.overall || {};
+  const unit = (j.results[0] || {}).pixel_size_um ? 'μm' : 'px';
+  $('histTitle').textContent = '晶粒尺寸分布（首个视场）';
+
+  const pct = v => (v == null ? '-' : (v * 100).toFixed(2) + '%');
+  const cards = [
+    ['视场数', ov.field_count],
+    ['晶粒总数', ov.total_grains],
+    ['主相体积分数', pct(ov.matrix_fraction)],
+    ['晶界相体积分数', pct(ov.gb_fraction)],
+    ['孔洞体积分数', pct(ov.pore_fraction)],
+    ['晶粒平均尺寸', ov['grain_diameter_mean_' + (unit === 'μm' ? 'um' : 'px')] ?? '-'],
+  ];
+  $('overallStats').innerHTML = cards.map(([k, v]) =>
+    `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
+
+  const rows = ['<tr><th>视场（图像）</th><th>晶粒数</th><th>平均尺寸</th><th>最大</th><th>最小</th><th>主相</th><th>晶界相</th><th>孔洞</th><th>晶界宽度</th><th>分布状态</th></tr>'];
+  for (const r of j.results) {
+    const gs = r.grain_stats || {}, gb = r.grain_boundary || {};
+    rows.push(`<tr><td title="${r.image}">${r.title}</td>
+      <td>${gs.count}</td>
+      <td>${gs['diameter_mean_' + (unit === 'μm' ? 'um' : 'px')] ?? '-'}</td>
+      <td>${gs['diameter_max_' + (unit === 'μm' ? 'um' : 'px')] ?? '-'}</td>
+      <td>${gs['diameter_min_' + (unit === 'μm' ? 'um' : 'px')] ?? '-'}</td>
+      <td>${pct(r.matrix_fraction)}</td><td>${pct(r.gb_fraction)}</td><td>${pct(r.pore_fraction)}</td>
+      <td>${gb['mean_width_' + (unit === 'μm' ? 'um' : 'px')] ?? '-'}${unit}</td>
+      <td>${gb.distribution ?? '-'}</td></tr>`);
+  }
+  $('imgTable').innerHTML = rows.join('');
+  if (j.results[0] && j.results[0].grain_stats) drawSphericityHist(j.results[0].grain_stats.diameter_hist);
+
+  const box = $('annotatedImgs');
+  box.innerHTML = '';
+  for (const r of j.results) {
+    if (!r.annotated_image) continue;
+    const img = document.createElement('img');
+    img.src = annoUrl(r.annotated_image);
+    img.title = r.title;
+    img.onclick = () => window.open(img.src);
+    box.appendChild(img);
+  }
+}
+
+/* 球形度分析结果:逐视场汇总表 + KPI + 球形度分布 */
+function showSphericity(j) {
+  $('resultPanel').style.display = '';
+  const ov = j.overall || {};
+  $('histTitle').textContent = '球形度分布（首个视场）';
+  const statBox = $('overallStats');
+  const cards = [
+    ['视场数', ov.field_count],
+    ['颗粒总数', ov.total_particles],
+    ['球形度均值', ov.sphericity_mean],
+    [`球形率（AR≤${ov.ar_threshold ?? 1.2}）`, ov.sphericity_rate],
+    ['球形度（颗粒加权）', ov.sphericity_mean_weighted],
+    ['球形率（颗粒加权）', ov.sphericity_rate_weighted],
+  ];
+  statBox.innerHTML = cards.map(([k, v]) =>
+    `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
+
+  const rows = ['<tr><th>视场（图像）</th><th>颗粒数</th><th>球形度</th><th>球形度中位</th><th>球形率</th><th>长宽比均值</th></tr>'];
+  for (const r of j.results) {
+    rows.push(`<tr><td title="${r.image}">${r.title}</td><td>${r.count}</td>
+      <td>${r.sphericity_mean ?? '-'}</td><td>${r.sphericity_median ?? '-'}</td>
+      <td>${r.sphericity_rate ?? '-'}</td><td>${r.aspect_ratio_mean ?? '-'}</td></tr>`);
+  }
+  if (ov.total_particles) {
+    rows.push(`<tr><th>合计 / 平均</th><th>${ov.total_particles}</th><th>${ov.sphericity_mean}</th><th>—</th><th>${ov.sphericity_rate}</th><th>—</th></tr>`);
+  }
+  $('imgTable').innerHTML = rows.join('');
+
+  drawSphericityHist((j.results[0] || {}).sphericity_hist);
+
+  const box = $('annotatedImgs');
+  box.innerHTML = '';
+  for (const r of j.results) {
+    if (!r.annotated_image) continue;
+    const img = document.createElement('img');
+    img.src = annoUrl(r.annotated_image);
+    img.title = r.title;
+    img.onclick = () => window.open(img.src);
+    box.appendChild(img);
+  }
+}
+
+function drawSphericityHist(hist) {
+  const c = $('histChart'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!hist || !hist.edges.length) return;
+  const L = 55, T = 15, B = 35, R = 30;
+  const W = c.width - L - R, H = c.height - T - B;
+  const edges = hist.edges, counts = hist.counts;
+  const minX = edges[0], maxX = edges[edges.length - 1], maxC = Math.max(...counts, 1);
+  const x = v => L + (v - minX) / (maxX - minX || 1) * W;
+  ctx.strokeStyle = '#999'; ctx.beginPath();
+  ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
+  ctx.fillStyle = '#666'; ctx.font = '11px sans-serif';
+  for (let i = 0; i <= 5; i++) {
+    const v = minX + (maxX - minX) * i / 5;
+    ctx.fillText(v.toFixed(2), x(v) - 12, T + H + 16);
+  }
+  for (let i = 0; i <= 4; i++) {
+    ctx.fillText(Math.round(maxC * i / 4), 18, T + H - H * i / 4 + 4);
+  }
+  const bw = W / counts.length;
+  ctx.fillStyle = 'rgba(26,109,204,.6)';
+  counts.forEach((n, i) => {
+    const h = n / maxC * H;
+    ctx.fillRect(L + i * bw + 1, T + H - h, bw - 2, h);
+  });
+  ctx.fillStyle = '#1a6dcc'; ctx.fillText('颗粒数', 8, 12);
+  ctx.fillStyle = '#888'; ctx.fillText('球形度', L + W / 2 - 12, c.height - 6);
 }
 
 function drawPoreHist(hist) {
-  const c = document.getElementById('histChart'), ctx = c.getContext('2d');
+  const c = $('histChart'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
   if (!hist || !hist.edges.length) return;
   const L = 55, T = 15, B = 35;
@@ -263,31 +752,32 @@ function drawPoreHist(hist) {
 }
 
 function showParticles(j) {
-  document.getElementById('resultPanel').style.display = '';
+  $('resultPanel').style.display = '';
+  $('histTitle').textContent = '粒度分布直方图 + 累积曲线';
   const psd = j.overall_psd;
   const cards = [
     ['颗粒总数', psd.count], ['D10 (μm)', psd.d10_um], ['D50 (μm)', psd.d50_um],
     ['D90 (μm)', psd.d90_um], ['平均粒径 (μm)', psd.mean_um], ['标准差 (μm)', psd.std_um],
   ];
-  document.getElementById('overallStats').innerHTML = cards.map(([k, v]) =>
+  $('overallStats').innerHTML = cards.map(([k, v]) =>
     `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
 
   drawHist(psd);
 
   const rows = ['<tr><th>图像</th><th>颗粒数</th><th>D10</th><th>D50</th><th>D90</th><th>标定(μm/px)</th><th>放大倍数</th></tr>'];
   for (const r of j.results) {
-    rows.push(`<tr><td title="${r.image}">${r.title || r.image.split(/[\\\\/]/).pop()}</td>
+    rows.push(`<tr><td title="${r.image}">${r.title || r.image.split(/[\\/]/).pop()}</td>
       <td>${r.particle_count}</td><td>${r.psd.d10_um ?? '-'}</td><td>${r.psd.d50_um ?? '-'}</td>
       <td>${r.psd.d90_um ?? '-'}</td><td>${r.pixel_size_um}</td><td>${r.mag ?? '-'}</td></tr>`);
   }
-  document.getElementById('imgTable').innerHTML = rows.join('');
+  $('imgTable').innerHTML = rows.join('');
 
-  const box = document.getElementById('annotatedImgs');
+  const box = $('annotatedImgs');
   box.innerHTML = '';
   for (const r of j.results) {
     if (!r.annotated_image) continue;
     const img = document.createElement('img');
-    img.src = API + '/results/sem/annotated/' + r.annotated_image.split(/[\\\\/]/).pop();
+    img.src = annoUrl(r.annotated_image);
     img.title = r.title;
     img.onclick = () => window.open(img.src);
     box.appendChild(img);
@@ -295,7 +785,7 @@ function showParticles(j) {
 }
 
 function drawHist(psd) {
-  const c = document.getElementById('histChart'), ctx = c.getContext('2d');
+  const c = $('histChart'), ctx = c.getContext('2d');
   ctx.clearRect(0, 0, c.width, c.height);
   if (!psd.count || !psd.hist.edges.length) return;
   const L = 55, R = 55, T = 15, B = 35;
@@ -304,7 +794,6 @@ function drawHist(psd) {
   const maxD = Math.max(...edges), minD = Math.min(...edges);
   const maxC = Math.max(...counts, 1);
   const x = d => L + (d - minD) / (maxD - minD) * W;
-  // 轴
   ctx.strokeStyle = '#999'; ctx.beginPath();
   ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
   ctx.fillStyle = '#666'; ctx.font = '11px sans-serif';
@@ -316,14 +805,12 @@ function drawHist(psd) {
     const y = T + H - H * i / 4;
     ctx.fillText(Math.round(maxC * i / 4), 18, y + 4);
   }
-  // 直方图
   const bw = W / counts.length;
   ctx.fillStyle = 'rgba(26,109,204,.55)';
   counts.forEach((n, i) => {
     const h = n / maxC * H;
     ctx.fillRect(L + i * bw + 1, T + H - h, bw - 2, h);
   });
-  // 累积曲线（右轴）
   if (psd.sorted_diameters && psd.cdf_percent) {
     const ds = psd.sorted_diameters, cdf = psd.cdf_percent;
     ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2; ctx.beginPath();
@@ -333,7 +820,6 @@ function drawHist(psd) {
     });
     ctx.stroke(); ctx.lineWidth = 1;
     ctx.fillStyle = '#e67e22';
-    // D10/D50/D90 竖线
     [[psd.d10_um, 'D10'], [psd.d50_um, 'D50'], [psd.d90_um, 'D90']].forEach(([d, t]) => {
       if (d == null) return;
       ctx.strokeStyle = '#c0392b'; ctx.setLineDash([4, 3]);
@@ -346,7 +832,27 @@ function drawHist(psd) {
   ctx.fillStyle = '#e67e22'; ctx.fillText('— 累积 (%)', c.width - 70, 10);
 }
 
-listImages();
+/* ============================================================
+ * 初始化:先取服务端数据根目录,再渲染
+ * ============================================================ */
+async function init() {
+  try {
+    const r = await fetch(API + '/api/system/config');
+    if (r.ok) {
+      const cfg = await r.json();
+      DATA_ROOT = cfg.data_root || '';
+    }
+  } catch (e) { /* 离线可用,回退到本地目录记忆 */ }
+
+  renderMaterialTabs();
+  renderModuleTabs();
+  renderParams();
+  $('dir').value = materialDir(curMaterial) || localStorage.getItem('sem_last_dir') || '';
+  if (!$('dir').value) $('status').textContent = '请在 .env 配置 DATA_ROOT,或手动填写图像目录';
+  listImages();
+}
+
+init();
 </script>
 </body>
 </html>

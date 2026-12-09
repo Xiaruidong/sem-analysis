@@ -107,17 +107,63 @@ class ListRequest(BaseModel):
 
 @router.post("/sem/list_images")
 async def sem_list_images(req: ListRequest):
-    """列出目录下所有 bmp 图像（返回绝对路径供 analyze 使用）"""
+    """列出目录下所有 SEM 图像（返回绝对路径供 analyze 使用）"""
     d = Path(req.directory)
     if not d.is_dir():
         raise HTTPException(404, f"目录不存在: {d}")
-    pattern = "**/*.bmp" if req.recursive else "*.bmp"
-    bmps = sorted(d.glob(pattern))
+    pattern = "**/*" if req.recursive else "*"
+    exts = (".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff")
+    imgs = sorted(p for p in d.glob(pattern) if p.is_file() and p.suffix.lower() in exts)
     return {
         "directory": str(d),
-        "count": len(bmps),
+        "count": len(imgs),
         "images": [{"path": str(p), "name": p.name, "stem": p.stem,
-                    "has_meta": p.with_suffix(".txt").exists()} for p in bmps],
+                    "has_meta": p.with_suffix(".txt").exists()} for p in imgs],
+    }
+
+
+class SphericityRequest(BaseModel):
+    image_paths: List[str] = []
+    brightness: str = "bright"      # bright 亮颗粒 / dark 暗颗粒
+    h_abs: Optional[float] = None   # h-maxima 抑制阈值(px),None=自动
+    min_area_px: int = 20           # 最小颗粒面积
+    ar_threshold: float = 1.2       # 球形率判定:长宽比 <= 该值
+    pixel_size_um: Optional[float] = None  # 可选,给则额外输出 μm 参数
+    bins: int = 20
+    tile_size: int = 0               # >0 启用滑动窗口分割(防大图小球漏检)
+    overlap: int = 0                 # 窗口重叠像素,0=自动
+    method: str = "watershed"        # watershed 传统分割 / sam 模型分割
+    exclude_overlapped: bool = False # 剔除接触颈无暗缝的真重叠颗粒
+    neck_dark_delta: int = 20        # 真重叠判定:接触颈需比边界暗的灰度级
+
+
+@router.post("/sem/sphericity")
+async def sem_sphericity(req: SphericityRequest):
+    """球形度 / 球形率分析（比值类无量纲指标,无需像素标定）"""
+    from app.sem.sphericity import analyze_sphericity, summarize
+    if not req.image_paths:
+        raise HTTPException(400, "image_paths 不能为空")
+    results, errors = [], []
+    for path in req.image_paths:
+        try:
+            results.append(analyze_sphericity(
+                path, brightness=req.brightness, h_abs=req.h_abs,
+                min_area_px=req.min_area_px, ar_threshold=req.ar_threshold,
+                pixel_size_um=req.pixel_size_um, bins=req.bins,
+                tile_size=req.tile_size, overlap=req.overlap,
+                method=req.method,
+                exclude_overlapped=req.exclude_overlapped,
+                neck_dark_delta=req.neck_dark_delta,
+                save_annotated=True,
+                output_dir=str(Path(settings.RESULT_DIR) / "sem" / "annotated")))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("球形度分析失败 %s: %s", path, e)
+            errors.append({"image": path, "error": str(e)})
+    return {
+        "image_count": len(results),
+        "results": results,
+        "overall": summarize(results, ar_threshold=req.ar_threshold),
+        "errors": errors,
     }
 
 
@@ -173,6 +219,43 @@ async def sem_porosity(req: PorosityRequest):
         except Exception as e:  # noqa: BLE001
             errors.append({"image": path, "error": str(e)})
     return {"image_count": len(results), "results": results, "errors": errors}
+
+
+class MicrostructureRequest(BaseModel):
+    image_paths: List[str] = []
+    t_pore: Optional[float] = None      # 孔洞灰度上限,None=自动 multiotsu
+    t_gb: Optional[float] = None        # 晶界相灰度下限,None=自动
+    gb_polarity: str = "bright"         # bright 晶界相较亮 / dark 较暗
+    h_abs: Optional[float] = None       # 晶粒拆分抑制阈值(px),None=自动
+    min_grain_area_px: int = 200        # 最小晶粒面积
+    pixel_size_um: Optional[float] = None
+    bins: int = 20
+
+
+@router.post("/sem/microstructure")
+async def sem_microstructure(req: MicrostructureRequest):
+    """稀土永磁 SEM 显微组织定量(晶粒尺寸 / 主相与晶界相分数 / 孔洞 / 晶界分布)"""
+    from app.sem.microstructure import analyze_microstructure, summarize_microstructure
+    if not req.image_paths:
+        raise HTTPException(400, "image_paths 不能为空")
+    results, errors = [], []
+    for path in req.image_paths:
+        try:
+            results.append(analyze_microstructure(
+                path, t_pore=req.t_pore, t_gb=req.t_gb, gb_polarity=req.gb_polarity,
+                h_abs=req.h_abs, min_grain_area_px=req.min_grain_area_px,
+                pixel_size_um=req.pixel_size_um,
+                save_annotated=True,
+                output_dir=str(Path(settings.RESULT_DIR) / "sem" / "annotated")))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("显微组织分析失败 %s: %s", path, e)
+            errors.append({"image": path, "error": str(e)})
+    return {
+        "image_count": len(results),
+        "results": results,
+        "overall": summarize_microstructure(results),
+        "errors": errors,
+    }
 
 
 @router.post("/sem/calibrate")

@@ -18,12 +18,20 @@ from typing import Optional
 
 
 def parse_marker_length(marker: str) -> Optional[float]:
-    """把 '$$SM_MICRON_MARKER' 的值换算成微米，如 '10um' -> 10.0, '100nm' -> 0.1"""
-    m = re.match(r"^\s*([\d.]+)\s*(nm|um|mm)\s*$", marker or "", re.IGNORECASE)
+    """把 '$$SM_MICRON_MARKER' 的值换算成微米，如 '10um' -> 10.0, '100nm' -> 0.1
+
+    兼容 µ(U+00B5)/μ(U+03BC) 及其 GBK 乱码形态(如 '500兪m')
+    """
+    s = (marker or "").strip()
+    m = re.match(r"^\s*([\d.]+)\s*(nm|mm|[u\u00b5\u03bc\ue17c]?m)\s*$", s, re.IGNORECASE)
     if not m:
         return None
     value, unit = float(m.group(1)), m.group(2).lower()
-    return value * {"nm": 0.001, "um": 1.0, "mm": 1000.0}[unit]
+    if unit == "nm":
+        return value * 0.001
+    if unit == "mm":
+        return value * 1000.0
+    return value  # um / µm / μm / 乱码+m
 
 
 def parse_sem_txt(txt_path: str) -> dict:
@@ -47,7 +55,20 @@ def parse_sem_txt(txt_path: str) -> dict:
         "calibration_source": None,
     }
 
-    # 首选：标尺标定
+    # 首选:视场宽度标定($CM_FIELD_OF_VIEW "2.560mm 1.920mm" + 图像宽像素,最精确)
+    fov = meta.get("$CM_FIELD_OF_VIEW", "")
+    full_size = meta.get("$CM_FULL_SIZE", "") or meta.get("$CM_IMAGE_SIZE", "")
+    try:
+        w_um = float(re.match(r"([\d.]+)\s*mm", fov).group(1)) * 1000.0
+        w_px = float(full_size.split()[0])
+        if w_um > 0 and w_px > 0:
+            result["pixel_size_um"] = w_um / w_px
+            result["calibration_source"] = "field_of_view"
+            return result
+    except (AttributeError, ValueError, IndexError):
+        pass
+
+    # 次选:标尺标定
     try:
         bar_px = float(meta.get("$$SM_MICRON_BAR", "0") or 0)
         length_um = parse_marker_length(meta.get("$$SM_MICRON_MARKER", ""))
@@ -58,9 +79,9 @@ def parse_sem_txt(txt_path: str) -> dict:
     except (ValueError, ZeroDivisionError):
         pass
 
-    # 兜底：按放大倍数估算（JEOL 7900F，1280x960 全屏视场宽约 1300x1000 um @1x）
+    # 兜底:按放大倍数估算(JEOL 常规配置 1× 时全屏宽约 128mm,即 100 um/px)
     if result["mag"] > 0:
-        result["pixel_size_um"] = 1300.0 / 1280.0 / result["mag"]
+        result["pixel_size_um"] = 100.0 / result["mag"]
         result["calibration_source"] = "magnification(estimated)"
         return result
 

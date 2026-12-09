@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     DEVICE: str = "cuda"
 
     # 存储配置
+    DATA_ROOT: str = ""  # SEM 图像根目录(部署时由 .env 指定,前端材料分类基于此拼接)
     UPLOAD_DIR: str = "../storage/uploads"
     RESULT_DIR: str = "../storage/results"
     EXPORT_DIR: str = "../storage/exports"
