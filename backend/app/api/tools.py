@@ -81,6 +81,7 @@ TOOL_DEFS: Dict[str, Dict[str, Any]] = {
                 "h_abs": {"type": "number", "description": "分水岭抑制阈值(像素),越大越不易拆分;缺省自动"},
                 "min_area_px": {"type": "integer", "default": 20, "description": "最小颗粒面积(像素)"},
                 "ar_threshold": {"type": "number", "default": 1.2, "description": "球形率判定阈值:长宽比<=该值视为球形"},
+                "s_threshold": {"type": "number", "default": 5.0, "description": "真圆度判定阈值(%%):S=|Dx-Dy|/(Dx+Dy)<=该值视为圆形(焊锡球口径)"},
                 "pixel_size_um": {"type": "number", "description": "可选,提供后额外输出 μm 参数"},
                 "bins": {"type": "integer", "default": 20},
                 "tile_size": {"type": "integer", "default": 0, "description": ">0 启用滑动窗口分割(大视野图防小球漏检/粘连拆分更稳),如 1024"},
@@ -104,6 +105,32 @@ TOOL_DEFS: Dict[str, Dict[str, Any]] = {
                 "h_abs": {"type": "number", "description": "晶粒拆分强度,缺省自动"},
                 "min_grain_area_px": {"type": "integer", "default": 200},
                 "pixel_size_um": {"type": "number", "description": "手工标定;缺省读元数据"},
+            },
+            "required": ["image_path"],
+        },
+    },
+    "phase_analysis": {
+        "description": "基体中二次相(碳化物等)自动识别:金相图自动标记二次相,输出数量、单个二次相像素面积/实际面积(um2)/面积占比、最大Feret直径(逐相+平均)",
+        "params_schema": {
+            "type": "object",
+            "properties": {
+                "image_path": {"type": "string", "description": "金相图像绝对路径(jpg)"},
+                "pixel_size_um": {"type": "number", "description": "标尺标定(um/px);缺省仅输出像素口径"},
+                "min_area_px": {"type": "integer", "default": 50, "description": "最小二次相面积(像素)"},
+                "polarity": {"type": "string", "enum": ["dark", "bright"], "default": "dark", "description": "二次相为最暗类(深腐蚀)或最亮类"},
+            },
+            "required": ["image_path"],
+        },
+    },
+    "gap_analysis": {
+        "description": "粉末表面形貌图颗粒间隙占比:俯视 SEM 图中颗粒间暗区(间隙+阴影)面积占比,反映堆积密实程度;无需像素标定",
+        "params_schema": {
+            "type": "object",
+            "properties": {
+                "image_path": {"type": "string", "description": "SEM 表面形貌图像绝对路径"},
+                "method": {"type": "string", "enum": ["otsu", "fixed", "adaptive"], "default": "otsu", "description": "暗区分割方法"},
+                "threshold": {"type": "integer", "default": 100, "description": "fixed 方法的灰度阈值"},
+                "sensitivity": {"type": "integer", "default": 12, "description": "adaptive 方法的局部均值偏移"},
             },
             "required": ["image_path"],
         },
@@ -199,6 +226,7 @@ def _run_tool(tool: str, params: Dict[str, Any], save_annotated: bool) -> Dict[s
             h_abs=params.get("h_abs"),
             min_area_px=params.get("min_area_px", 20),
             ar_threshold=params.get("ar_threshold", 1.2),
+            s_threshold=params.get("s_threshold", 5.0),
             pixel_size_um=params.get("pixel_size_um"),
             bins=params.get("bins", 20),
             tile_size=params.get("tile_size", 0),
@@ -221,6 +249,30 @@ def _run_tool(tool: str, params: Dict[str, Any], save_annotated: bool) -> Dict[s
             h_abs=params.get("h_abs"),
             min_grain_area_px=params.get("min_grain_area_px", 200),
             pixel_size_um=params.get("pixel_size_um"),
+            save_annotated=save_annotated, output_dir=out_dir,
+        )
+        r["annotated_image_url"] = _rel_url(r.pop("annotated_image", None))
+        return r
+
+    if tool == "phase_analysis":
+        from app.sem.phase import analyze_phase
+        r = analyze_phase(
+            image_path,
+            pixel_size_um=params.get("pixel_size_um"),
+            min_area_px=params.get("min_area_px", 50),
+            polarity=params.get("polarity", "dark"),
+            save_annotated=save_annotated, output_dir=out_dir,
+        )
+        r["annotated_image_url"] = _rel_url(r.pop("annotated_image", None))
+        return r
+
+    if tool == "gap_analysis":
+        from app.sem.porosity import analyze_gap
+        r = analyze_gap(
+            image_path,
+            method=params.get("method", "otsu"),
+            threshold=params.get("threshold", 100),
+            sensitivity=params.get("sensitivity", 12),
             save_annotated=save_annotated, output_dir=out_dir,
         )
         r["annotated_image_url"] = _rel_url(r.pop("annotated_image", None))

@@ -48,6 +48,29 @@ formulas:
     inputs: [area_um2]
     standards: [ISO 9276-1, GB/T 13221]
 
+  - formula_id: F.DXDY_ROUNDNESS
+    name: 真圆度(多向测径法)
+    expression: "S = |Dx - Dy| / (Dx + Dy) * 100%,  D = sum(Di)/n (n>=15)"
+    definition: |
+      焊锡球行业口径:Dx/Dy 为 X/Y 方向直径,Di 为第 i 个方向的
+      投影宽度(旋转卡尺,凸包),D 为多方向平均球径。
+      S 越小越圆(0=正圆);与周长法球形度方向相反且不可比。
+    inputs: [feret_diameters_px]
+    parameters:
+      n_diameters: { default: 32, range: [15, 180] }
+    range: [0, 100]
+    not_comparable_with: [F.DA_DP, F.CIRCULARITY]
+    note: 真圆度判据 S<=阈值(常规 5%)计为圆形,即圆度通过率 S.Yield
+
+  - formula_id: F.SY_THRESHOLD
+    name: 圆度通过率(真圆度阈值法)
+    expression: "yield = count(S <= t) / count(all)"
+    definition: "真圆度 S 不超过阈值 t 的颗粒数占比(焊锡球规格常用)"
+    inputs: [s_percent]
+    parameters:
+      s_threshold: { default: 5.0, range: [0, 50] }
+    range: [0, 1]
+
   - formula_id: F.FERET_RATIO
     name: 长宽比
     expression: "AR = Feret_max / Feret_min"

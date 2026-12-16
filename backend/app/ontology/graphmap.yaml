@@ -25,3 +25,5 @@ methods:
   porosity_analysis:      { key: MET.SEM.2D,   name: "SEM二维面分析(孔隙)"}
   sphericity_analysis:    { key: MET.SEM.SPH,  name: "SEM图像法球形度"}
   microstructure_analysis: { key: MET.SEM.BSE,  name: "SEM背散射显微组织分析"}
+  phase_analysis:         { key: MET.SEM.2D,   name: "金相二次相面分析"}
+  gap_analysis:           { key: MET.SEM.2D,   name: "SEM二维面分析(间隙)"}

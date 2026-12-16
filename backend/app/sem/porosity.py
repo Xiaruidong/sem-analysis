@@ -104,7 +104,36 @@ def analyze_porosity(bmp_path: str, pixel_size_um: Optional[float] = None,
         out_dir = _P(output_dir) if output_dir else _P("sem_results")
         out_dir.mkdir(parents=True, exist_ok=True)
         out_file = out_dir / f"{_P(bmp_path).stem}_pores.png"
-        cv2.imwrite(str(out_file), color)
+        cv2.imencode(".png", color)[1].tofile(str(out_file))  # 中文路径安全写法
         result["annotated_image"] = str(out_file)
 
     return result
+
+
+def analyze_gap(image_path: str, method: str = "otsu", threshold: int = 100,
+                sensitivity: int = 12, save_annotated: bool = False,
+                output_dir: str = None) -> dict:
+    """粉末表面形貌图:颗粒间隙+阴影占比(俯视图,非截面孔隙率)
+
+    复用孔隙分割管线(Otsu/固定/自适应取暗区),输出:
+    - gap_fraction_percent: 暗区(间隙+阴影)面积占比(%)
+    - dark_region_count:    暗区连通块数(块数多=堆积密,1=稀疏/背景连通)
+    无需像素标定(占比为无量纲量)。
+    """
+    from pathlib import Path as _P
+
+    r = analyze_porosity(image_path, pixel_size_um=1.0, method=method,
+                         threshold=threshold, sensitivity=sensitivity,
+                         min_diameter_um=0.0,
+                         save_annotated=save_annotated,
+                         output_dir=output_dir)
+    return {
+        "image": image_path,
+        "title": _P(image_path).stem,
+        "method": r.get("method"),
+        "gap_fraction_percent": r.get("porosity_percent"),
+        "dark_region_count": r.get("pore_count"),
+        "threshold": r.get("threshold"),
+        "parameters": {"method": method},
+        "annotated_image": r.get("annotated_image"),
+    }

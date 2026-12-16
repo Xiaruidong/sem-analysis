@@ -54,8 +54,10 @@
   button:disabled { background: #aaa; cursor: not-allowed; }
   button.ghost { background: #fff; color: #1a6dcc; border: 1px solid #1a6dcc; }
 
-  .image-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 8px; }
-  .img-item { padding: 5px 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 13px; cursor: pointer; user-select: none; background: #fafafa; }
+  .image-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 280px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 8px; }
+  .img-item { width: 108px; border: 2px solid #ddd; border-radius: 6px; font-size: 12px; cursor: pointer; user-select: none; background: #fafafa; overflow: hidden; }
+  .img-item img { width: 100%; height: 84px; object-fit: cover; display: block; background: #e8e8e8; }
+  .img-item .cap { padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .img-item.sel { background: #1a6dcc; color: #fff; border-color: #1a6dcc; }
   .img-item .warn { color: #e67e22; }
   .img-item.sel .warn { color: #ffd; }
@@ -83,8 +85,10 @@
 <div class="panel">
   <h2>1. 选择图像目录</h2>
   <div class="row">
-    <input type="text" id="dir">
-    <button onclick="listImages()">浏览</button>
+  <input type="text" id="dir">
+  <button onclick="listImages()">浏览</button>
+  <button class="ghost" onclick="$('fileInput').click()">上传图片</button>
+  <input type="file" id="fileInput" multiple accept=".bmp,.jpg,.jpeg,.png,.tif,.tiff" style="display:none">
   </div>
   <div class="image-grid" id="imgList"></div>
   <div class="row" style="margin-top:10px">
@@ -201,19 +205,33 @@ const MODULE_LIBRARY = {
     description: '球形度（周长法 Da/Dp）· 球形率（长宽比 ≤ 阈值占比）· 逐视场汇总，无需像素标定',
     groups: [
       { code: 'segmentation', name: '分割设置', fields: [
+        { code: 'method', label: '分割后端', widget: 'select', default: 'watershed',
+          options: [
+            { value: 'watershed', label: '常规（分水岭）', recommended: true, desc: '速度快，适合分散良好的粉体' },
+            { value: 'sam',       label: 'SAM 模型', desc: '重度堆叠/粘连粉末（如焊锡粉），CPU 单图约 3-4 分钟' },
+          ] },
         { code: 'brightness', label: '颗粒极性', widget: 'select', default: 'bright',
           options: [
             { value: 'bright', label: '亮颗粒', recommended: true, desc: '常规二次电子像' },
             { value: 'dark',   label: '暗颗粒', desc: '孔洞 / 凹坑形态' },
           ] },
         { code: 'h_abs', label: '粘连拆分强度', widget: 'number', default: 0, step: 1,
-          tooltip: '0 = 自动。数值越大越不容易把一颗颗粒拆成多块；颗粒被过度拆分时调大，欠拆分时调小' },
+          tooltip: '0 = 自动。数值越大越不容易把一颗颗粒拆成多块；颗粒被过度拆分时调大，欠拆分时调小（仅常规后端）' },
         { code: 'min_area_px', label: '最小颗粒面积', widget: 'number', default: 20, unit: 'px',
           tooltip: '过滤噪声碎片；报表含极小颗粒时可适当调小' },
+        { code: 'tile_size', label: '滑窗尺寸', widget: 'number', default: 0, unit: 'px',
+          tooltip: '0 = 整图分割；大视野图填 1024 启用滑窗，防边缘小球漏检（仅常规后端）' },
+        { code: 'exclude_overlapped', label: '剔除真重叠颗粒', widget: 'select', default: 'no',
+          options: [
+            { value: 'no',  label: '不剔除', recommended: true },
+            { value: 'yes', label: '剔除', desc: '接触颈无暗缝的堆叠颗粒不入样（重度烧结/堆叠样品开启）' },
+          ] },
       ]},
       { code: 'judge', name: '判定与输出', fields: [
         { code: 'ar_threshold', label: '球形率阈值', widget: 'number', default: 1.2, step: 0.1,
           tooltip: '长宽比 ≤ 该值的颗粒计为球形（常规取 1.2）' },
+        { code: 's_threshold', label: '真圆度阈值', widget: 'number', default: 5, step: 0.5, unit: '%',
+          tooltip: '真圆度 S = |Dx−Dy|/(Dx+Dy)，≤ 该值计为圆形（焊锡球口径，常规 5%；S 越小越圆）' },
         { code: 'bins', label: '直方图分箱数', widget: 'number', default: 20 },
       ]},
     ],
@@ -238,6 +256,43 @@ const MODULE_LIBRARY = {
         { code: 'h_abs', label: '粘连拆分强度', widget: 'number', default: 0,
           tooltip: '0 = 自动。晶粒被拆得过碎（颗数偏多）时调大；粘连未拆开时调小' },
         { code: 'min_grain_area_px', label: '最小晶粒面积', widget: 'number', default: 200, unit: 'px' },
+      ]},
+    ],
+  },
+  gap: {
+    name: '间隙占比', endpoint: '/api/sem/gap',
+    description: '粉末表面形貌图（俯视）· 颗粒间隙+阴影面积占比 · 反映堆积密实程度 · 无需标定',
+    groups: [
+      { code: 'segmentation', name: '暗区分割设置', fields: [
+        { code: 'method', label: '分割方法', widget: 'select', default: 'otsu',
+          options: [
+            { value: 'otsu', label: 'Otsu 自动', recommended: true },
+            { value: 'fixed', label: '固定阈值' },
+            { value: 'adaptive', label: '局部自适应', desc: '照明不均时用' },
+          ] },
+        { code: 'threshold', label: '固定阈值', widget: 'number', default: 100,
+          visibleWhen: { field: 'method', in: ['fixed'] } },
+        { code: 'sensitivity', label: '自适应灵敏度', widget: 'number', default: 12,
+          visibleWhen: { field: 'method', in: ['adaptive'] } },
+      ]},
+    ],
+  },
+  phase: {
+    name: '二次相识别', endpoint: '/api/sem/phase',
+    description: '金相图二次相（碳化物等）· 自动标记 · 数量 · 像素面积/实际面积 · 面积占比 · 最大 Feret 直径 · Excel 汇总',
+    groups: [
+      { code: 'segmentation', name: '识别设置', fields: [
+        { code: 'polarity', label: '二次相衬度', widget: 'select', default: 'dark',
+          options: [
+            { value: 'dark',  label: '最暗类（深腐蚀）', recommended: true, desc: '常规腐蚀金相，二次相较基体暗' },
+            { value: 'bright', label: '最亮类', desc: '二次相比较亮（如亮相反衬）' },
+          ] },
+        { code: 'min_area_px', label: '最小二次相面积', widget: 'number', default: 50, unit: 'px',
+          tooltip: '过滤噪声碎片；按需调整' },
+      ]},
+      { code: 'output', name: '输出设置', fields: [
+        { code: 'export_excel', label: '导出 Excel', widget: 'select', default: 'yes',
+          options: [ { value: 'yes', label: '按批次汇总导出', recommended: true }, { value: 'no', label: '不导出' } ] },
       ]},
     ],
   },
@@ -274,6 +329,22 @@ const MATERIAL_SCHEMA = [
     subDir: '20260904-0901382',
     paramOverrides: { gb_polarity: 'bright' },
     modules: [ { ref: 'microstructure' }, { ref: 'particle' } ],
+  },
+  {
+    code: 'metallography', name: '金相二次相',
+    subDir: '..\\集团总部AI软件开发需求\\素材\\正面',
+    paramOverrides: {},
+    modules: [ { ref: 'phase' } ],
+  },
+  {
+    code: 'solder', name: '焊锡粉体',
+    subDir: '..\\焊锡领域粉末照片\\焊锡领域粉末照片',
+    paramOverrides: {},
+    modules: [
+      { ref: 'sphericity', paramOverrides: { method: 'sam', exclude_overlapped: 'yes' } },
+      { ref: 'particle' },
+      { ref: 'gap' },
+    ],
   },
   {
     code: 'other', name: '其他 / 自选目录',
@@ -476,6 +547,10 @@ function collectBody() {
       if (v !== null && v !== undefined) body[f.code] = v;
       // h_abs=0 表示"自动",不传给后端(保持 None)
       if (f.code === 'h_abs' && (!v || v <= 0)) delete body.h_abs;
+      // 真重叠剔除: yes/no 转布尔
+      if (f.code === 'exclude_overlapped') body.exclude_overlapped = (v === 'yes');
+      // Excel 导出开关: yes/no 转布尔
+      if (f.code === 'export_excel') body.export_excel = (v === 'yes');
       if ((f.code === 't_pore' || f.code === 't_gb') && (!v || v <= 0)) delete body[f.code];
       // 颗粒分析接口的标注图开关字段名
       if (f.code === 'annotate') body.save_annotated = v;
@@ -488,6 +563,28 @@ function collectBody() {
 /* ============================================================
  * 图像目录 / 分析执行(原逻辑,参数来源改为配置收集)
  * ============================================================ */
+/* 上传本地图片:保存到服务端 storage/uploads/<批次目录> 并自动载入列表 */
+$('fileInput').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  $('status').textContent = `上传中... ${files.length} 张`;
+  const fd = new FormData();
+  files.forEach(f => fd.append('files', f));
+  try {
+    const r = await fetch(API + '/api/sem/upload', { method: 'POST', body: fd });
+    if (!r.ok) throw new Error(await r.text());
+    const j = await r.json();
+    if (!j.count) { alert('没有可上传的图像(支持 bmp/jpg/png/tif)'); return; }
+    $('dir').value = j.directory;
+    localStorage.setItem('sem_last_dir', j.directory);
+    await listImages();
+    $('status').textContent = `已上传 ${j.count} 张` + (j.skipped.length ? `,跳过 ${j.skipped.length} 个不支持的文件` : '');
+  } catch (err) {
+    alert('上传失败: ' + err.message);
+    $('status').textContent = '';
+  } finally { e.target.value = ''; }
+});
+
 async function listImages() {
   const dir = $('dir').value.trim();
   if (!dir) { alert('请先填写图像目录'); return; }
@@ -508,7 +605,17 @@ function renderList() {
   for (const img of images) {
     const d = document.createElement('div');
     d.className = 'img-item' + (selected.has(img.path) ? ' sel' : '');
-    d.innerHTML = img.name + (img.has_meta ? '' : ' <span class="warn">无元数据</span>');
+    // 缩略图预览(懒加载,兼容中文路径)
+    const thumb = document.createElement('img');
+    thumb.loading = 'lazy';
+    thumb.alt = img.name;
+    thumb.src = API + '/api/sem/thumbnail?path=' + encodeURIComponent(img.path) + '&size=160';
+    const cap = document.createElement('div');
+    cap.className = 'cap';
+    cap.textContent = img.name;
+    if (!img.has_meta) cap.innerHTML += ' <span class="warn">无元数据</span>';
+    d.appendChild(thumb);
+    d.appendChild(cap);
     d.title = img.path;
     d.onclick = () => { selected.has(img.path) ? selected.delete(img.path) : selected.add(img.path); renderList(); };
     el.appendChild(d);
@@ -663,20 +770,21 @@ function showSphericity(j) {
     ['颗粒总数', ov.total_particles],
     ['球形度均值', ov.sphericity_mean],
     [`球形率（AR≤${ov.ar_threshold ?? 1.2}）`, ov.sphericity_rate],
-    ['球形度（颗粒加权）', ov.sphericity_mean_weighted],
-    ['球形率（颗粒加权）', ov.sphericity_rate_weighted],
+    ['真圆度均值(%)', ov.roundness_mean],
+    [`圆度通过率（S≤${ov.s_threshold ?? 5}%）`, ov.roundness_yield],
   ];
   statBox.innerHTML = cards.map(([k, v]) =>
     `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
 
-  const rows = ['<tr><th>视场（图像）</th><th>颗粒数</th><th>球形度</th><th>球形度中位</th><th>球形率</th><th>长宽比均值</th></tr>'];
+  const rows = ['<tr><th>视场（图像）</th><th>颗粒数</th><th>球形度</th><th>球形度中位</th><th>球形率</th><th>真圆度(%)</th><th>圆度通过率</th></tr>'];
   for (const r of j.results) {
     rows.push(`<tr><td title="${r.image}">${r.title}</td><td>${r.count}</td>
       <td>${r.sphericity_mean ?? '-'}</td><td>${r.sphericity_median ?? '-'}</td>
-      <td>${r.sphericity_rate ?? '-'}</td><td>${r.aspect_ratio_mean ?? '-'}</td></tr>`);
+      <td>${r.sphericity_rate ?? '-'}</td><td>${r.roundness_mean ?? '-'}</td>
+      <td>${r.roundness_yield ?? '-'}</td></tr>`);
   }
   if (ov.total_particles) {
-    rows.push(`<tr><th>合计 / 平均</th><th>${ov.total_particles}</th><th>${ov.sphericity_mean}</th><th>—</th><th>${ov.sphericity_rate}</th><th>—</th></tr>`);
+    rows.push(`<tr><th>合计 / 平均</th><th>${ov.total_particles}</th><th>${ov.sphericity_mean}</th><th>—</th><th>${ov.sphericity_rate}</th><th>${ov.roundness_mean ?? '—'}</th><th>${ov.roundness_yield ?? '—'}</th></tr>`);
   }
   $('imgTable').innerHTML = rows.join('');
 

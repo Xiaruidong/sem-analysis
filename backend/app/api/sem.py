@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.core.config import settings
@@ -122,12 +122,139 @@ async def sem_list_images(req: ListRequest):
     }
 
 
+@router.post("/sem/upload")
+async def sem_upload(files: List[UploadFile] = File(...)):
+    """上传图像到服务端(storage/uploads),返回保存目录与文件列表"""
+    import time
+
+    exts = (".bmp", ".jpg", ".jpeg", ".png", ".tif", ".tiff")
+    upload_root = (Path(settings.RESULT_DIR).parent / "uploads").resolve()
+    batch_dir = upload_root / time.strftime("%Y%m%d_%H%M%S")
+    batch_dir.mkdir(parents=True, exist_ok=True)
+    saved, skipped = [], []
+    for f in files:
+        name = Path(f.filename or "").name          # 去掉可能的路径部分
+        if not name or Path(name).suffix.lower() not in exts:
+            skipped.append(f.filename)
+            continue
+        dest = batch_dir / name
+        with open(dest, "wb") as out:
+            while chunk := await f.read(1024 * 1024):
+                out.write(chunk)
+        saved.append({"path": str(dest), "name": name,
+                      "has_meta": False})
+    logger.info("上传 %d 张至 %s(跳过 %d)", len(saved), batch_dir, len(skipped))
+    return {"directory": str(batch_dir), "saved": saved,
+            "skipped": skipped, "count": len(saved)}
+
+
+@router.get("/sem/thumbnail")
+async def sem_thumbnail(path: str, size: int = 160):
+    """本地图像缩略图(前端图像列表预览用),兼容中文路径"""
+    import cv2
+    import numpy as np
+    from fastapi.responses import Response
+    from app.sem.sphericity import SUPPORTED_EXTS
+
+    p = Path(path)
+    if not p.is_file() or p.suffix.lower() not in SUPPORTED_EXTS:
+        raise HTTPException(404, f"图像不存在: {path}")
+    img = cv2.imdecode(np.fromfile(str(p), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise HTTPException(400, f"无法读取图像: {path}")
+    h, w = img.shape[:2]
+    s = max(64, min(int(size), 512))
+    if max(h, w) > s:
+        scale = s / max(h, w)
+        img = cv2.resize(img, (max(1, int(w * scale)), max(1, int(h * scale))))
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    return Response(content=buf.tobytes(), media_type="image/jpeg")
+
+
+class PhaseRequest(BaseModel):
+    image_paths: List[str] = []
+    pixel_size_um: Optional[float] = None  # 标尺标定(um/px);缺省仅输出像素口径
+    min_area_px: int = 50                 # 最小二次相面积(像素)
+    polarity: str = "dark"                # dark=最暗类(深腐蚀二次相) / bright=最亮类
+    info_bar_ratio: float = 0.07          # 底部信息栏裁剪比例
+    export_excel: bool = True             # 按批次汇总导出 Excel
+
+
+@router.post("/sem/phase")
+async def sem_phase(req: PhaseRequest):
+    """基体中二次相(碳化物等)自动识别:数量/面积(像素+um2)/占比/最大Feret直径"""
+    from app.sem.phase import analyze_phase, export_excel
+    if not req.image_paths:
+        raise HTTPException(400, "image_paths 不能为空")
+    results, errors = [], []
+    out_dir = str(Path(settings.RESULT_DIR) / "sem" / "annotated")
+    for path in req.image_paths:
+        try:
+            results.append(analyze_phase(
+                path, pixel_size_um=req.pixel_size_um, min_area_px=req.min_area_px,
+                polarity=req.polarity, info_bar_ratio=req.info_bar_ratio,
+                save_annotated=True, output_dir=out_dir))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("二次相分析失败 %s: %s", path, e)
+            errors.append({"image": path, "error": str(e)})
+    excel_path = None
+    if req.export_excel and results:
+        xlsx = Path(settings.RESULT_DIR) / "sem" / "excel" / \
+            f"phase_{uuid.uuid4().hex[:8]}.xlsx"
+        excel_path = export_excel(results, str(xlsx))
+    return {
+        "image_count": len(results),
+        "results": [{k: v for k, v in r.items() if k != "phases"} |
+                    {"phases_preview": r["phases"][:20],
+                     "phase_count": len(r["phases"])} for r in results],
+        "excel_path": excel_path,
+        "errors": errors,
+    }
+
+
+class GapRequest(BaseModel):
+    image_paths: List[str] = []
+    method: str = "otsu"           # fixed / otsu / adaptive
+    threshold: int = 100           # fixed 方法灰度阈值
+    sensitivity: int = 12          # adaptive 方法局部均值偏移
+
+
+@router.post("/sem/gap")
+async def sem_gap(req: GapRequest):
+    """粉末表面形貌图:颗粒间隙+阴影占比(俯视图,非截面孔隙率;无需标定)"""
+    from app.sem.porosity import analyze_gap
+    if not req.image_paths:
+        raise HTTPException(400, "image_paths 不能为空")
+    results, errors = [], []
+    out_dir = str(Path(settings.RESULT_DIR) / "sem" / "annotated")
+    for path in req.image_paths:
+        try:
+            results.append(analyze_gap(
+                path, method=req.method, threshold=req.threshold,
+                sensitivity=req.sensitivity,
+                save_annotated=True, output_dir=out_dir))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("间隙占比分析失败 %s: %s", path, e)
+            errors.append({"image": path, "error": str(e)})
+    valid = [r for r in results if r.get("gap_fraction_percent") is not None]
+    overall = None
+    if valid:
+        vals = [r["gap_fraction_percent"] for r in valid]
+        overall = {"image_count": len(valid),
+                   "gap_fraction_mean": round(sum(vals) / len(vals), 2),
+                   "gap_fraction_min": round(min(vals), 2),
+                   "gap_fraction_max": round(max(vals), 2)}
+    return {"image_count": len(results), "results": results,
+            "overall": overall, "errors": errors}
+
+
 class SphericityRequest(BaseModel):
     image_paths: List[str] = []
     brightness: str = "bright"      # bright 亮颗粒 / dark 暗颗粒
     h_abs: Optional[float] = None   # h-maxima 抑制阈值(px),None=自动
     min_area_px: int = 20           # 最小颗粒面积
     ar_threshold: float = 1.2       # 球形率判定:长宽比 <= 该值
+    s_threshold: float = 5.0        # 真圆度判定:S(%) <= 该值(焊锡球口径)
     pixel_size_um: Optional[float] = None  # 可选,给则额外输出 μm 参数
     bins: int = 20
     tile_size: int = 0               # >0 启用滑动窗口分割(防大图小球漏检)
@@ -149,6 +276,7 @@ async def sem_sphericity(req: SphericityRequest):
             results.append(analyze_sphericity(
                 path, brightness=req.brightness, h_abs=req.h_abs,
                 min_area_px=req.min_area_px, ar_threshold=req.ar_threshold,
+                s_threshold=req.s_threshold,
                 pixel_size_um=req.pixel_size_um, bins=req.bins,
                 tile_size=req.tile_size, overlap=req.overlap,
                 method=req.method,

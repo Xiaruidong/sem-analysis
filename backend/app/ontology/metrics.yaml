@@ -83,6 +83,17 @@ metrics:
     applies_to: [coating, ndfeb, metal_powder]
     produced_by: { tool: porosity_analysis, field: pore_count }
 
+  - metric_id: M.GAP.FRACTION
+    name: 颗粒间隙占比
+    aliases: [颗粒间隙占比, 间隙占比, 颗粒间隙, 间隙率, 阴影占比, 空隙占比, gap fraction]
+    formula_id: F.AREA_FRACTION
+    unit: percent
+    range: [0, 100]
+    applies_to: [metal_powder, solder_powder]
+    produced_by: { tool: gap_analysis, field: gap_fraction_percent }
+    business_check: { max_warn: 70, msg: "间隙占比超过 70%,视场可能以背景为主,请核对" }
+    note: 粉末表面形貌图(俯视)中颗粒间暗区(间隙+阴影)面积占比,反映堆积密实程度;非截面孔隙率
+
   - metric_id: M.PORE.D50
     name: 孔径 D50
     aliases: [孔径D50, 孔径中位值, 孔D50]
@@ -137,6 +148,27 @@ metrics:
     range: [1, 50]
     applies_to: [metal_powder, cathode_powder]
     produced_by: { tool: sphericity_analysis, field: aspect_ratio_mean }
+
+  - metric_id: M.SPHERICITY.ROUNDNESS
+    name: 真圆度
+    aliases: [真圆度, 真圆值, 圆度值, roundness]
+    formula_id: F.DXDY_ROUNDNESS
+    unit: percent
+    range: [0, 100]
+    applies_to: [solder_powder, metal_powder]
+    produced_by: { tool: sphericity_analysis, field: roundness_mean }
+    note: 焊锡球行业口径 S=|Dx-Dy|/(Dx+Dy)%,越小越圆(0=正圆);与周长法球形度方向相反且不可比
+    business_check: { max_warn: 30, msg: "真圆度均值超过 30,疑似分割异常或颗粒严重变形" }
+
+  - metric_id: M.ROUNDNESS.YIELD
+    name: 圆度通过率
+    aliases: [圆度通过率, 真圆度合格率, S.Yield]
+    formula_id: F.SY_THRESHOLD
+    unit: dimensionless
+    range: [0, 1]
+    applies_to: [solder_powder, metal_powder]
+    produced_by: { tool: sphericity_analysis, field: roundness_yield }
+    business_check: { max_warn: 0.99, msg: "圆度通过率接近 1,请核对真圆度阈值是否过松" }
 
   # ---------- 晶粒 / 显微组织 ----------
   - metric_id: M.GRAIN.COUNT

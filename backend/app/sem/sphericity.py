@@ -263,8 +263,8 @@ def _sam_generator():
         sam = sam_model_registry[mtype](checkpoint=str(ckpt))
         sam.to("cuda" if torch.cuda.is_available() else "cpu")
         _SAM_GEN = SamAutomaticMaskGenerator(
-            sam, points_per_side=24, pred_iou_thresh=0.86,
-            stability_score_thresh=0.9, min_mask_region_area=30)
+            sam, points_per_side=32, pred_iou_thresh=0.85,
+            stability_score_thresh=0.88, min_mask_region_area=30)
     return _SAM_GEN
 
 
@@ -278,7 +278,10 @@ def segment_spheres_sam(gray: np.ndarray, brightness: str = "bright",
     gen = _sam_generator()
     rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
     masks = gen.generate(rgb)
-    g_all = float(gray.mean())
+    # 极性判据用 Otsu 阈值而非全图均值:密实堆积床中颗粒占大半视场,
+    # 全图均值被颗粒灰度拉高,会把偏暗的颗粒误判成背景
+    t_otsu, _ = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    t_otsu = float(t_otsu)
 
     labels = np.zeros(gray.shape, dtype=np.int32)
     kept = []
@@ -288,15 +291,51 @@ def segment_spheres_sam(gray: np.ndarray, brightness: str = "bright",
         if area < min_area_px or area > gray.size * max_area_ratio:
             continue
         g = float(gray[seg].mean())
-        # 极性过滤:亮颗粒模式的掩膜应比全图均值亮(暗颗粒反之)
-        if (brightness == "bright" and g < g_all) or \
-           (brightness == "dark" and g > g_all):
+        # 极性过滤:亮颗粒模式的掩膜均值应高于 Otsu 阈值(暗颗粒反之)
+        if (brightness == "bright" and g < t_otsu) or \
+           (brightness == "dark" and g > t_otsu):
             continue
         kept.append(seg)
     # 大掩膜优先写入,后写的小掩膜覆盖重叠区,保证一像素一归属
     for i, seg in enumerate(kept, start=1):
         labels[seg] = i
     return labels
+
+
+def roundness_stats(labels: np.ndarray, n_diameters: int = 32) -> List[Dict]:
+    """焊锡球行业真圆度口径(多向测径法):
+
+    D = sum(Di)/n  多方向平均球径(n>=15,默认 32 方向)
+    S = |Dx-Dy|/(Dx+Dy) * 100%  真圆度,越小越圆(0=正圆)
+    方向直径 Di 用凸包在角度 theta_i 方向上的投影宽度(旋转卡尺)。
+
+    返回逐颗粒 [{'D_px':..., 'S_percent':...}, ...]
+    """
+    from skimage.measure import regionprops
+
+    out = []
+    ang = np.deg2rad(np.arange(n_diameters) * 180.0 / n_diameters)
+    for region in regionprops(labels):
+        pts = region.coords[:, ::-1].astype(np.float64)   # (y,x)->(x,y)
+        if pts.shape[0] < 8:
+            continue
+        try:
+            from scipy.spatial import ConvexHull
+            hull = ConvexHull(pts)
+            pts = pts[hull.vertices]
+        except Exception:  # noqa: BLE001
+            pass
+        widths = []
+        for th in ang:
+            proj = pts @ np.array([np.cos(th), np.sin(th)])
+            widths.append(float(proj.max() - proj.min()) + 1.0)  # 像素栅格补偿
+        dx = widths[0]                    # theta=0 => X 方向直径
+        dy = widths[n_diameters // 2]     # theta=90° => Y 方向直径
+        s = abs(dx - dy) / (dx + dy) * 100.0 if (dx + dy) > 0 else None
+        if s is None:
+            continue
+        out.append({"D_px": float(np.mean(widths)), "S_percent": s})
+    return out
 
 
 def _hist(values: List[float], bins: int = 20) -> Dict:
@@ -312,6 +351,7 @@ def analyze_sphericity(image_path: str,
                        h_abs: Optional[float] = None,
                        min_area_px: int = 20,
                        ar_threshold: float = 1.2,
+                       s_threshold: float = 5.0,
                        pixel_size_um: Optional[float] = None,
                        bins: int = 20,
                        tile_size: int = 0,
@@ -324,6 +364,7 @@ def analyze_sphericity(image_path: str,
     """单张图的球形度/球形率分析
 
     ar_threshold: 球形率判定的长宽比阈值(<= 该值视为球形)
+    s_threshold:  真圆度判定的 S 阈值(%%,<= 该值视为圆形;焊锡球行业口径)
     pixel_size_um: 可选,提供后额外输出 μm 尺度参数;球形度本身无量纲
     tile_size:    >0 启用滑动窗口分割(大视野图防小球漏检),0 为整图分割
     overlap:      窗口重叠像素;不传时按典型颗粒尺度自动取
@@ -355,6 +396,13 @@ def analyze_sphericity(image_path: str,
     spherical_n = sum(1 for a in aspect if a <= ar_threshold)
     rate = spherical_n / len(aspect) if aspect else None
 
+    # 真圆度(焊锡球行业口径:多向测径,S=|Dx-Dy|/(Dx+Dy)%%,越小越圆)
+    rstats = roundness_stats(labels)
+    svals = [r["S_percent"] for r in rstats]
+    round_mean = float(np.mean(svals)) if svals else None
+    round_yield = (sum(1 for s in svals if s <= s_threshold) / len(svals)
+                   if svals else None)
+
     annotated_path = None
     if save_annotated:
         from app.sem.particles import annotate_labels
@@ -379,9 +427,16 @@ def analyze_sphericity(image_path: str,
         "spherical_count": spherical_n,
         "sphericity_rate": round(rate, 4) if rate is not None else None,
         "aspect_ratio_mean": round(float(np.mean(aspect)), 4) if aspect else None,
+        "roundness_mean": round(round_mean, 3) if round_mean is not None else None,
+        "roundness_median": round(float(np.median(svals)), 3) if svals else None,
+        "roundness_max": round(float(np.max(svals)), 3) if svals else None,
+        "s_threshold": s_threshold,
+        "roundness_yield": round(round_yield, 4) if round_yield is not None else None,
+        "roundness_hist": _hist(svals, bins),
         "sphericity_hist": _hist(sphericity, bins),
         "parameters": {"brightness": brightness, "h_abs": h_abs,
                        "min_area_px": min_area_px, "ar_threshold": ar_threshold,
+                       "s_threshold": s_threshold,
                        "method": method, "tile_size": tile_size, "overlap": overlap,
                        "exclude_overlapped": exclude_overlapped,
                        "neck_dark_delta": neck_dark_delta},
@@ -412,4 +467,12 @@ def summarize(results: List[Dict], ar_threshold: float = 1.2) -> Dict:
         "sphericity_mean_weighted": round(sp_weighted, 4),
         "sphericity_rate_weighted": round(rate_weighted, 4),
         "ar_threshold": ar_threshold,
+        # 真圆度(焊锡球口径)按视场平均
+        "roundness_mean": round(float(np.mean(
+            [r["roundness_mean"] for r in valid if r.get("roundness_mean") is not None])), 3)
+        if any(r.get("roundness_mean") is not None for r in valid) else None,
+        "roundness_yield": round(float(np.mean(
+            [r["roundness_yield"] for r in valid if r.get("roundness_yield") is not None])), 4)
+        if any(r.get("roundness_yield") is not None for r in valid) else None,
+        "s_threshold": valid[0].get("s_threshold") if valid else None,
     }
