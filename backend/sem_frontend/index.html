@@ -412,12 +412,14 @@ const MODULE_LIBRARY = {
             { value: 'bright', label: '最亮类' },
             { value: 'both', label: '最亮 + 最暗（两端同时识别）' },
             { value: 'low_contrast_bright', label: '低对比亮相（局部对比检测）' },
+            { value: 'low_contrast_bright_candidates', label: '低对比亮相候选框（宽松检出）' },
+            { value: 'low_contrast_candidates', label: '低对比亮相+暗相候选框（圆标记）' },
           ] },
         { code: 'min_area_px', label: '最小二次相面积', widget: 'number', default: 50, unit: 'px',
           tooltip: '过滤噪声碎片；按需调整' },
         { code: 'lc_delta', label: '低对比阈值', widget: 'number', default: 12, step: 1, unit: '灰度',
           tooltip: '仅低对比亮相模式：比局部背景亮多少灰度判为亮相（默认 12）；漏检调小、误检调大',
-          visibleWhen: { field: 'polarity', in: ['low_contrast_bright'] } },
+          visibleWhen: { field: 'polarity', in: ['low_contrast_bright', 'low_contrast_bright_candidates', 'low_contrast_candidates'] } },
       ]},
       { code: 'output', name: '输出设置', fields: [
         { code: 'export_excel', label: '导出 Excel', widget: 'select', default: 'yes',
@@ -449,7 +451,7 @@ const MATERIAL_SCHEMA = [
   },
   {
     code: 'powder', name: '球形粉体(增材)',
-    subDir: '球形度计算',
+    subDir: 'powder',
     paramOverrides: { ar_threshold: 1.2, h_abs: 0 },
     modules: [ { ref: 'sphericity', paramOverrides: {} }, { ref: 'particle' } ],
   },
@@ -461,13 +463,13 @@ const MATERIAL_SCHEMA = [
   },
   {
     code: 'metallography', name: '金相二次相',
-    subDir: '../集团总部AI软件开发需求/素材/正面',
+    subDir: 'metallography',
     paramOverrides: {},
     modules: [ { ref: 'phase' } ],
   },
   {
     code: 'solder', name: '焊锡粉体',
-    subDir: '../焊锡领域粉末照片/焊锡领域粉末照片',
+    subDir: 'solder',
     paramOverrides: {},
     modules: [
       { ref: 'sphericity', paramOverrides: { method: 'sam', exclude_overlapped: 'yes' } },
@@ -1089,6 +1091,7 @@ function showPhase(j) {
   const bp = first.by_polarity || {};
   const isBoth = (first.parameters || {}).polarity === 'both';
   const isLcBright = (first.parameters || {}).polarity === 'low_contrast_bright';
+  const isCandidates = ['low_contrast_bright_candidates', 'low_contrast_candidates'].includes((first.parameters || {}).polarity);
   const pct = v => (v == null ? '-' : (v * 100).toFixed(3) + '%');
   const cards = [
     ['视场数', j.image_count],
@@ -1104,6 +1107,11 @@ function showPhase(j) {
   }
   if (isLcBright) {
     cards.push(['亮相数量', bp.bright?.count ?? 0], ['亮相面积占比', pct(bp.bright?.area_fraction)]);
+  }
+  if (isCandidates) {
+    cards.push(['亮相数量', bp.bright?.count ?? 0], ['亮相面积占比', pct(bp.bright?.area_fraction)]);
+    cards.push(['暗相数量', bp.dark?.count ?? 0], ['暗相面积占比', pct(bp.dark?.area_fraction)]);
+    cards.push(['模式', '候选圆(待复核)']);
   }
   $('overallStats').innerHTML = cards.map(([k, v]) =>
     `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
@@ -1121,6 +1129,20 @@ function showPhase(j) {
       <td>${r.feret_max_min ?? '-'}</td><td>${r.pixel_size_um ?? '-'}</td>${extra}</tr>`);
   }
   $('imgTable').innerHTML = rows.join('');
+
+  // 候选框模式: 逐候选明细表(序号/位置/面积/峰值亮度差)
+  if (isCandidates) {
+    const cands = first.phases_preview || [];
+    const crows = ['<tr><th>序号</th><th>极性</th><th>位置(x0,y0)</th><th>框尺寸</th><th>面积(px)</th><th>峰值亮度差</th></tr>'];
+    for (const c of cands) {
+      const bb = c.bbox_px || [0, 0, 0, 0];
+      const pol = c.polarity === 'dark' ? '暗相' : '亮相';
+      crows.push(`<tr><td>${c.index}</td><td>${pol}</td><td>(${bb[0]}, ${bb[1]})</td>
+        <td>${c.bbox_w_px}×${c.bbox_h_px}</td><td>${c.area_px}</td><td>${c.peak_delta ?? '-'}</td></tr>`);
+    }
+    if (cands.length) crows.push(`<tr><th colspan="6">共 ${first.phase_count ?? first.count} 个候选(仅前 ${cands.length} 个,完整列表见 Excel)</th></tr>`);
+    $('imgTable').innerHTML = crows.join('');
+  }
 
   // 首个视场逐相面积分布(像素面积直方图)
   const ph = first.phases_preview || [];

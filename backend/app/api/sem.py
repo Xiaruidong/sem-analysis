@@ -215,7 +215,7 @@ class PhaseRequest(BaseModel):
     image_paths: List[str] = []
     pixel_size_um: Optional[float] = None  # 标尺标定(um/px);缺省仅输出像素口径
     min_area_px: int = 50                 # 最小二次相面积(像素)
-    polarity: str = "dark"                # dark=最暗类 / bright=最亮类 / both=亮相+暗相 / low_contrast_bright=低对比亮相
+    polarity: str = "dark"                # dark/bright/both/low_contrast_bright/low_contrast_bright_candidates/low_contrast_candidates(亮相+暗相候选框)
     lc_delta: float = 12.0                # 低对比亮相: 比局部背景亮多少灰度判为亮相
     info_bar_ratio: float = 0.07          # 底部信息栏裁剪比例
     export_excel: bool = True             # 按批次汇总导出 Excel
