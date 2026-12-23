@@ -4,75 +4,198 @@
 <meta charset="UTF-8">
 <title>SEM 定量分析</title>
 <style>
+  :root {
+    --brand: #104CA6;
+    --brand-hover: #1D65CC;
+    --brand-pressed: #0C3B82;
+    --brand-soft: #ECF3FC;
+    --brand-tag-bg: #E8F2FF;
+    --accent: #E89214;
+    --chart: #3978D9;
+    --text: #1D304D;
+    --text-body: #3B506E;
+    --text-secondary: #4F6682;
+    --text-placeholder: #8998AD;
+    --text-disabled: #657790;
+    --bg-page: #F5F7FA;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F5F7FA;
+    --bg-hover: #EAF0F6;
+    --border: #D5DFEB;
+    --border-strong: #B9C7D8;
+    --success: #18745D;
+    --warning: #C67B16;
+    --danger: #DE5966;
+    --radius-control: 4px;
+    --radius-card: 8px;
+    --control-h: 36px;
+    --font: "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    --font-num: Inter, "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #333; padding: 20px; }
-  h1 { font-size: 20px; margin-bottom: 16px; }
-  .panel { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .panel h2 { font-size: 15px; margin-bottom: 12px; color: #1a6dcc; }
+  body { font-family: var(--font); background: var(--bg-page); color: var(--text); padding: 28px; font-size: 14px; line-height: 22px; }
+  h1 { font-size: 24px; line-height: 34px; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+  h3 { font-size: 16px; line-height: 24px; font-weight: 700; color: var(--text); }
+  .panel { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 16px 20px; margin-bottom: 16px; }
+  .panel h2 { font-size: 18px; line-height: 26px; font-weight: 700; margin-bottom: 12px; color: var(--text); }
 
   /* 一级:材料 Tab */
   .mat-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  .mat-tab { padding: 9px 22px; border-radius: 6px; background: #fff; border: 1px solid #d5dbe3;
-             cursor: pointer; font-size: 14px; color: #555; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  .mat-tab.active { background: #1a6dcc; color: #fff; border-color: #1a6dcc; font-weight: 600; }
+  .mat-tab { height: var(--control-h); padding: 0 16px; border-radius: var(--radius-control); background: var(--bg-surface);
+             border: 1px solid var(--border); cursor: pointer; font-size: 14px; line-height: 34px; color: var(--text-body); }
+  .mat-tab:hover { background: var(--bg-hover); }
+  .mat-tab.active { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); font-weight: 700; }
 
   /* 二级:模块 Tab */
-  .mod-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid #eef1f5; padding-bottom: 10px; }
-  .mod-tab { padding: 8px 18px; border-radius: 5px; cursor: pointer; font-size: 14px; color: #666; border: 1px solid transparent; }
-  .mod-tab.active { color: #1a6dcc; border-color: #1a6dcc; background: #f0f6ff; font-weight: 600; }
-  .mod-desc { font-size: 12.5px; color: #888; margin: -6px 0 12px; }
+  .mod-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; border-bottom: 1px solid var(--bg-hover); padding-bottom: 10px; }
+  .mod-tab { height: 32px; padding: 0 14px; border-radius: var(--radius-control); cursor: pointer; font-size: 14px; line-height: 30px;
+             color: var(--text-secondary); border: 1px solid transparent; }
+  .mod-tab:hover { background: var(--bg-hover); color: var(--text); }
+  .mod-tab.active { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); font-weight: 700; }
+  .mod-desc { font-size: 13px; line-height: 20px; color: var(--text-secondary); margin: -4px 0 12px; }
 
   /* 三级:参数组卡片 */
-  .group-card { border: 1px solid #e8ecf1; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
-  .group-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #f7f9fc;
-                font-size: 13.5px; font-weight: 600; color: #2c3e50; cursor: default; }
-  .group-head .fold { cursor: pointer; color: #9aa5b1; font-size: 12px; user-select: none; }
-  .group-body { display: flex; gap: 14px 22px; flex-wrap: wrap; padding: 12px 14px; }
+  .group-card { border: 1px solid var(--border); border-radius: var(--radius-card); margin-bottom: 12px; overflow: visible; background: var(--bg-surface); }
+  .group-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--bg-subtle);
+                font-size: 14px; line-height: 22px; font-weight: 700; color: var(--text); cursor: default;
+                border-radius: 8px 8px 0 0; }
+  .group-card.collapsed .group-head { border-radius: 8px; }
+  .group-head .fold { cursor: pointer; color: var(--text-secondary); font-size: 12px; line-height: 18px; user-select: none; }
+  .group-body { display: flex; gap: 14px 24px; flex-wrap: wrap; padding: 14px; }
   .group-card.collapsed .group-body { display: none; }
 
   /* 四级:参数项 */
-  .field { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 200px; }
-  .field > label { color: #4a5568; white-space: nowrap; }
-  .field .unit { color: #999; font-size: 12px; }
-  .field input[type=number] { width: 82px; padding: 5px 7px; border: 1px solid #ccc; border-radius: 5px; }
-  .field select { padding: 5px 8px; border: 1px solid #ccc; border-radius: 5px; max-width: 240px; }
-  .field .opt-desc { color: #999; font-size: 12px; }
-  .badge-rec { display: inline-block; font-size: 10.5px; color: #1a7f37; border: 1px solid #1a7f37;
-               border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
-  .switch { position: relative; width: 34px; height: 18px; }
+  .field { display: flex; align-items: center; gap: 16px; font-size: 14px; min-width: 200px; }
+  .field > label { color: var(--text-secondary); white-space: nowrap; font-size: 14px; line-height: 22px; }
+  .field .unit { color: var(--text-secondary); font-size: 13px; line-height: 20px; }
+  .field input[type=number],
+  input[type=text] {
+    height: var(--control-h); padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-control);
+    background: var(--bg-surface); color: var(--text); font: inherit; font-size: 14px; line-height: 22px;
+  }
+  .field input[type=number] { width: 96px; }
+  .field input[type=number]:hover,
+  input[type=text]:hover { border-color: var(--border-strong); }
+  .field input[type=number]:focus,
+  input[type=text]:focus {
+    outline: none; border-color: var(--brand);
+  }
+  input[type=text]::placeholder,
+  .field input[type=number]::placeholder { color: var(--text-placeholder); }
+  .field select.select-native { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .select { position: relative; min-width: 196px; max-width: min(420px, 100%); }
+  .select-trigger {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; height: var(--control-h); padding: 0 12px;
+    background: var(--bg-surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-control);
+    font: inherit; font-size: 14px; line-height: 22px; text-align: left; cursor: pointer;
+  }
+  .select-trigger:hover { border-color: var(--border-strong); background: var(--bg-surface); color: var(--text); }
+  .select.open .select-trigger,
+  .select-trigger:focus,
+  .select-trigger:focus-visible,
+  .select-trigger:active {
+    outline: none; border-color: var(--brand); background: var(--bg-surface); color: var(--text);
+    box-shadow: none;
+  }
+  .select-value { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .select-value .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .select-caret { flex: none; width: 16px; height: 16px; display: block; transition: transform .15s; }
+  .select.open .select-caret { transform: rotate(180deg); }
+  .select-menu {
+    position: absolute; z-index: 30; top: calc(100% + 4px); left: 0;
+    min-width: 100%; width: max-content; max-width: min(420px, 80vw);
+    max-height: 260px; overflow: auto; padding: 4px;
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-card);
+    box-shadow: 0 8px 24px rgba(16, 33, 57, .12);
+  }
+  .select-option {
+    display: block; width: 100%; height: auto; padding: 8px 10px; margin: 0;
+    border: none; border-radius: var(--radius-control); background: transparent; color: var(--text);
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  }
+  .select-option:hover,
+  .select-option:active { background: var(--bg-hover); color: var(--text); }
+  .select-option:focus-visible { outline: none; box-shadow: none; background: var(--bg-hover); }
+  .select-option.active,
+  .select-option.active:hover,
+  .select-option.active:active { background: var(--brand-soft); color: var(--brand); }
+  .select-option .opt-title { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 22px; }
+  .select-option .opt-desc { display: block; margin-top: 2px; color: var(--text-secondary); font-size: 12px; line-height: 18px; }
+  .select-option.active .opt-desc { color: var(--brand-hover); }
+  .field .opt-desc { color: var(--text-secondary); font-size: 12px; }
+  .badge-rec { display: inline-block; font-size: 12px; line-height: 18px; color: var(--brand); background: var(--brand-tag-bg);
+               border: none; border-radius: 3px; padding: 0 6px; margin-left: 0; }
+  .switch { position: relative; width: 36px; height: 20px; }
   .switch input { opacity: 0; width: 0; height: 0; }
-  .switch i { position: absolute; inset: 0; background: #cfd6df; border-radius: 10px; transition: .15s; cursor: pointer; }
-  .switch i::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  .switch i { position: absolute; inset: 0; background: var(--border-strong); border-radius: 10px; transition: .15s; cursor: pointer; }
+  .switch i::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%;
                      background: #fff; top: 2px; left: 2px; transition: .15s; }
-  .switch input:checked + i { background: #1a6dcc; }
+  .switch input:checked + i { background: var(--brand); }
   .switch input:checked + i::after { left: 18px; }
-  .help { color: #b9c2cc; cursor: help; font-size: 12px; }
+  .help { color: var(--text-placeholder); cursor: help; font-size: 12px; }
 
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-  input[type=text] { flex: 1; min-width: 320px; padding: 7px 10px; border: 1px solid #ccc; border-radius: 5px; }
-  button { padding: 7px 18px; border: none; border-radius: 5px; background: #1a6dcc; color: #fff; cursor: pointer; }
-  button:disabled { background: #aaa; cursor: not-allowed; }
-  button.ghost { background: #fff; color: #1a6dcc; border: 1px solid #1a6dcc; }
+  input[type=text] { flex: 1; min-width: 320px; }
+  button {
+    height: var(--control-h); padding: 0 16px; border: none; border-radius: var(--radius-control);
+    background: var(--brand); color: #fff; cursor: pointer; font: inherit; font-size: 14px; line-height: 22px;
+  }
+  button:hover { background: var(--brand-hover); }
+  button:active { background: var(--brand-pressed); }
+  button:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brand); }
+  button:disabled { background: var(--brand-soft); color: var(--text-disabled); cursor: not-allowed; }
+  button.ghost {
+    background: var(--bg-surface); color: var(--brand); border: none; border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
+  button.ghost:hover {
+    background: var(--brand-soft); color: var(--brand-hover);
+    box-shadow: inset 0 0 0 1px var(--brand-hover);
+  }
+  button.ghost:active {
+    background: #DCE8F8; color: var(--brand-pressed);
+    box-shadow: inset 0 0 0 1px var(--brand-pressed);
+  }
+  button.ghost:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--brand), 0 0 0 2px #fff, 0 0 0 4px var(--brand);
+  }
+  button.ghost:disabled {
+    background: var(--bg-surface); color: var(--text-disabled);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
 
-  .image-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 280px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 8px; }
-  .img-item { width: 108px; border: 2px solid #ddd; border-radius: 6px; font-size: 12px; cursor: pointer; user-select: none; background: #fafafa; overflow: hidden; }
-  .img-item img { width: 100%; height: 84px; object-fit: cover; display: block; background: #e8e8e8; }
-  .img-item .cap { padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .img-item.sel { background: #1a6dcc; color: #fff; border-color: #1a6dcc; }
-  .img-item .warn { color: #e67e22; }
-  .img-item.sel .warn { color: #ffd; }
+  .dir-picker { margin: 8px 0 12px; padding: 12px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  .dir-picker .cur { font-size: 13px; line-height: 20px; color: var(--text-secondary); margin-bottom: 8px; }
+  .dir-picker .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dir-picker .chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: var(--radius-control);
+                      background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-body); font-size: 13px; cursor: pointer; }
+  .dir-picker .chip:hover { background: var(--bg-hover); }
+  .dir-picker .chip.pick { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+  .dir-picker .chip.root { background: var(--brand-tag-bg); color: var(--brand); border-color: transparent; }
+
+  .image-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-card); padding: 8px; background: var(--bg-subtle); }
+  .img-item { width: 108px; border: 1px solid var(--border); border-radius: var(--radius-card); font-size: 12px; line-height: 18px; cursor: pointer; user-select: none; background: var(--bg-surface); overflow: hidden; }
+  .img-item img { width: 100%; height: 84px; object-fit: cover; display: block; background: var(--bg-hover); }
+  .img-item .cap { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-body); }
+  .img-item.sel { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+  .img-item.sel .cap { color: var(--brand); }
+  .img-item .warn { color: var(--warning); }
+  .img-item.sel .warn { color: var(--warning); }
 
   .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
-  .stat-card { background: #f6f9ff; border-radius: 6px; padding: 10px 18px; text-align: center; min-width: 100px; }
-  .stat-card .v { font-size: 20px; font-weight: 600; color: #1a6dcc; }
-  .stat-card .k { font-size: 12px; color: #888; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
-  th, td { border: 1px solid #e5e5e5; padding: 5px 8px; text-align: center; }
-  th { background: #f5f7fa; }
+  .stat-card { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 12px 18px; text-align: center; min-width: 100px; }
+  .stat-card .v { font-family: var(--font-num); font-size: 24px; line-height: 34px; font-weight: 600; color: var(--text); }
+  .stat-card .k { font-size: 12px; line-height: 18px; color: var(--text-secondary); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 22px; margin-top: 8px; }
+  th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; color: var(--text); }
+  th { background: var(--bg-subtle); color: var(--text-body); font-weight: 700; }
   canvas { max-width: 100%; background: #fff; }
-  #status { font-size: 13px; color: #666; margin-top: 6px; }
+  #status { font-size: 13px; line-height: 20px; color: var(--text-secondary); margin-top: 8px; }
+  #selCount { font-size: 13px; line-height: 20px; color: var(--text-secondary); }
   .result-imgs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-  .result-imgs img { width: 300px; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; }
+  .result-imgs img { width: 300px; border: 1px solid var(--border); border-radius: var(--radius-card); cursor: pointer; }
   .flex2 { display: flex; gap: 16px; flex-wrap: wrap; }
   .flex2 > div { flex: 1; min-width: 340px; }
 </style>
@@ -86,15 +209,16 @@
   <h2>1. 选择图像目录</h2>
   <div class="row">
   <input type="text" id="dir">
-  <button onclick="listImages()">浏览</button>
+  <button onclick="browseDirs()">浏览目录</button>
   <button class="ghost" onclick="$('fileInput').click()">上传图片</button>
-  <input type="file" id="fileInput" multiple accept=".bmp,.jpg,.jpeg,.png,.tif,.tiff" style="display:none">
+  <input type="file" id="fileInput" multiple accept=".bmp,.jpg,.jpeg,.png,.tif,.tiff,.txt" style="display:none">
   </div>
+  <div class="dir-picker" id="dirPicker" style="display:none"></div>
   <div class="image-grid" id="imgList"></div>
   <div class="row" style="margin-top:10px">
     <button class="ghost" onclick="selectAll(true)">全选</button>
     <button class="ghost" onclick="selectAll(false)">全不选</button>
-    <span id="selCount" style="font-size:13px;color:#666"></span>
+    <span id="selCount"></span>
   </div>
 </div>
 
@@ -111,12 +235,12 @@
   <h2>3. 分析结果</h2>
   <div class="stats" id="overallStats"></div>
   <div class="flex2">
-    <div><h3 style="font-size:14px;margin-bottom:6px" id="histTitle">粒度分布直方图 + 累积曲线</h3><canvas id="histChart" width="640" height="320"></canvas></div>
-    <div><h3 style="font-size:14px;margin-bottom:6px">每张图统计</h3>
+    <div><h3 style="margin-bottom:6px" id="histTitle">粒度分布直方图 + 累积曲线</h3><canvas id="histChart" width="640" height="320"></canvas></div>
+    <div><h3 style="margin-bottom:6px">每张图统计</h3>
       <div style="max-height:320px;overflow:auto"><table id="imgTable"></table></div>
     </div>
   </div>
-  <h3 style="font-size:14px;margin:12px 0 6px">标注图（点击看大图）</h3>
+  <h3 style="margin:12px 0 6px">标注图（点击看大图）</h3>
   <div class="result-imgs" id="annotatedImgs"></div>
 </div>
 
@@ -136,14 +260,14 @@ const MODULE_LIBRARY = {
         { code: 'method', label: '分割方法', widget: 'select', default: 'gradient',
           tooltip: '紧密堆积粉体选梯度分水岭;颗粒与背景衬度差异大时 Otsu 即可',
           options: [
-            { value: 'gradient', label: '梯度分水岭', recommended: true, desc: '适合紧密堆积粉体' },
-            { value: 'otsu',     label: 'Otsu 全局阈值', desc: '双峰直方图,衬度差异大' },
-            { value: 'gap',      label: '缝隙法', desc: '低对比度颗粒' },
+            { value: 'gradient', label: '梯度分水岭', recommended: true },
+            { value: 'otsu',     label: 'Otsu 全局阈值' },
+            { value: 'gap',      label: '缝隙法' },
           ] },
         { code: 'brightness', label: '颗粒极性', widget: 'select', default: 'bright',
           options: [
-            { value: 'bright', label: '亮颗粒', desc: '常规二次电子像' },
-            { value: 'dark',   label: '暗颗粒', desc: '孔洞 / 凹坑形态' },
+            { value: 'bright', label: '亮颗粒' },
+            { value: 'dark',   label: '暗颗粒' },
           ] },
         { code: 'watershed_split', label: '拆分粘连颗粒', widget: 'switch', default: true,
           tooltip: '分水岭算法拆分互相接触的颗粒' },
@@ -170,8 +294,8 @@ const MODULE_LIBRARY = {
           tooltip: '界面不水平时可指定方向,或先旋转图像',
           options: [
             { value: 'auto',       label: '自动判断', recommended: true },
-            { value: 'horizontal', label: '水平界面', desc: '厚度沿竖直方向测量' },
-            { value: 'vertical',   label: '竖直界面', desc: '厚度沿水平方向测量' },
+            { value: 'horizontal', label: '水平界面' },
+            { value: 'vertical',   label: '竖直界面' },
           ] },
       ]},
     ],
@@ -183,9 +307,9 @@ const MODULE_LIBRARY = {
       { code: 'binarization', name: '二值化设置', fields: [
         { code: 'method', label: '二值化方法', widget: 'select', default: 'fixed',
           options: [
-            { value: 'fixed',    label: '固定阈值', recommended: true, desc: '直观可控' },
-            { value: 'otsu',     label: 'Otsu 全局', desc: '双峰直方图' },
-            { value: 'adaptive', label: '局部自适应', desc: '衬度不均匀图像' },
+            { value: 'fixed',    label: '固定阈值', recommended: true },
+            { value: 'otsu',     label: 'Otsu 全局' },
+            { value: 'adaptive', label: '局部自适应' },
           ] },
         { code: 'threshold', label: '灰度阈值', widget: 'number', default: 100,
           tooltip: '低于该灰度判为孔',
@@ -207,13 +331,13 @@ const MODULE_LIBRARY = {
       { code: 'segmentation', name: '分割设置', fields: [
         { code: 'method', label: '分割后端', widget: 'select', default: 'watershed',
           options: [
-            { value: 'watershed', label: '常规（分水岭）', recommended: true, desc: '速度快，适合分散良好的粉体' },
-            { value: 'sam',       label: 'SAM 模型', desc: '重度堆叠/粘连粉末（如焊锡粉），CPU 单图约 3-4 分钟' },
+            { value: 'watershed', label: '常规（分水岭）', recommended: true },
+            { value: 'sam',       label: 'SAM 模型' },
           ] },
         { code: 'brightness', label: '颗粒极性', widget: 'select', default: 'bright',
           options: [
-            { value: 'bright', label: '亮颗粒', recommended: true, desc: '常规二次电子像' },
-            { value: 'dark',   label: '暗颗粒', desc: '孔洞 / 凹坑形态' },
+            { value: 'bright', label: '亮颗粒', recommended: true },
+            { value: 'dark',   label: '暗颗粒' },
           ] },
         { code: 'h_abs', label: '粘连拆分强度', widget: 'number', default: 0, step: 1,
           tooltip: '0 = 自动。数值越大越不容易把一颗颗粒拆成多块；颗粒被过度拆分时调大，欠拆分时调小（仅常规后端）' },
@@ -224,7 +348,7 @@ const MODULE_LIBRARY = {
         { code: 'exclude_overlapped', label: '剔除真重叠颗粒', widget: 'select', default: 'no',
           options: [
             { value: 'no',  label: '不剔除', recommended: true },
-            { value: 'yes', label: '剔除', desc: '接触颈无暗缝的堆叠颗粒不入样（重度烧结/堆叠样品开启）' },
+            { value: 'yes', label: '剔除' },
           ] },
       ]},
       { code: 'judge', name: '判定与输出', fields: [
@@ -268,7 +392,7 @@ const MODULE_LIBRARY = {
           options: [
             { value: 'otsu', label: 'Otsu 自动', recommended: true },
             { value: 'fixed', label: '固定阈值' },
-            { value: 'adaptive', label: '局部自适应', desc: '照明不均时用' },
+            { value: 'adaptive', label: '局部自适应' },
           ] },
         { code: 'threshold', label: '固定阈值', widget: 'number', default: 100,
           visibleWhen: { field: 'method', in: ['fixed'] } },
@@ -284,11 +408,16 @@ const MODULE_LIBRARY = {
       { code: 'segmentation', name: '识别设置', fields: [
         { code: 'polarity', label: '二次相衬度', widget: 'select', default: 'dark',
           options: [
-            { value: 'dark',  label: '最暗类（深腐蚀）', recommended: true, desc: '常规腐蚀金相，二次相较基体暗' },
-            { value: 'bright', label: '最亮类', desc: '二次相比较亮（如亮相反衬）' },
+            { value: 'dark',  label: '最暗类（深腐蚀）', recommended: true },
+            { value: 'bright', label: '最亮类' },
+            { value: 'both', label: '最亮 + 最暗（两端同时识别）' },
+            { value: 'low_contrast_bright', label: '低对比亮相（局部对比检测）' },
           ] },
         { code: 'min_area_px', label: '最小二次相面积', widget: 'number', default: 50, unit: 'px',
           tooltip: '过滤噪声碎片；按需调整' },
+        { code: 'lc_delta', label: '低对比阈值', widget: 'number', default: 12, step: 1, unit: '灰度',
+          tooltip: '仅低对比亮相模式：比局部背景亮多少灰度判为亮相（默认 12）；漏检调小、误检调大',
+          visibleWhen: { field: 'polarity', in: ['low_contrast_bright'] } },
       ]},
       { code: 'output', name: '输出设置', fields: [
         { code: 'export_excel', label: '导出 Excel', widget: 'select', default: 'yes',
@@ -347,7 +476,7 @@ const MATERIAL_SCHEMA = [
     ],
   },
   {
-    code: 'other', name: '其他 / 自选目录',
+    code: 'other', name: '全部数据',
     subDir: '',
     paramOverrides: {},
     modules: [ { ref: 'particle' }, { ref: 'sphericity' }, { ref: 'thickness' }, { ref: 'porosity' } ],
@@ -475,15 +604,7 @@ function buildField(f, overrides) {
 
   let input;
   if (f.widget === 'select') {
-    input = document.createElement('select');
-    for (const o of f.options) {
-      const op = document.createElement('option');
-      op.value = o.value;
-      op.textContent = o.label + (o.recommended ? '  ★推荐' : '') + (o.desc ? '（' + o.desc + '）' : '');
-      input.appendChild(op);
-    }
-    input.value = overrides[f.code] ?? f.default;
-    input.onchange = refreshVisibility;
+    input = buildSelect(f, overrides);
   } else if (f.widget === 'number') {
     input = document.createElement('input');
     input.type = 'number';
@@ -508,7 +629,11 @@ function buildField(f, overrides) {
     input.type = 'text';
     input.value = overrides[f.code] ?? f.default ?? '';
   }
-  input.id = 'f_' + f.code;
+  if (f.widget === 'select') {
+    input.querySelector('select').id = 'f_' + f.code;
+  } else {
+    input.id = 'f_' + f.code;
+  }
   wrap.appendChild(input);
   if (f.unit) { const u = document.createElement('span'); u.className = 'unit'; u.textContent = f.unit; wrap.appendChild(u); }
   if (f.tooltip) addHelp(wrap, f.tooltip);
@@ -519,6 +644,125 @@ function addHelp(wrap, tip) {
   const h = document.createElement('span');
   h.className = 'help'; h.textContent = '?'; h.title = tip;
   wrap.appendChild(h);
+}
+
+function closeAllSelects(except) {
+  document.querySelectorAll('.select.open').forEach(el => {
+    if (el !== except) {
+      el.classList.remove('open');
+      const menu = el.querySelector('.select-menu');
+      if (menu) menu.hidden = true;
+      const trigger = el.querySelector('.select-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+
+function optionTitleHtml(o) {
+  return `<span class="txt">${o.label}</span>` + (o.recommended ? '<span class="badge-rec">推荐</span>' : '');
+}
+
+function buildSelect(f, overrides) {
+  const box = document.createElement('div');
+  box.className = 'select';
+
+  const native = document.createElement('select');
+  native.className = 'select-native';
+  native.tabIndex = -1;
+  native.setAttribute('aria-hidden', 'true');
+  for (const o of f.options) {
+    const op = document.createElement('option');
+    op.value = o.value;
+    op.textContent = o.label;
+    native.appendChild(op);
+  }
+  const wanted = overrides[f.code] ?? f.default;
+  native.value = f.options.some(o => o.value === wanted) ? wanted : (f.default ?? f.options[0].value);
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'select-trigger';
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+
+  const valueEl = document.createElement('span');
+  valueEl.className = 'select-value';
+  const caret = document.createElement('img');
+  caret.className = 'select-caret';
+  caret.src = '/assets/icon-select-expand.svg';
+  caret.width = 16;
+  caret.height = 16;
+  caret.alt = '';
+  trigger.appendChild(valueEl);
+  trigger.appendChild(caret);
+
+  const menu = document.createElement('div');
+  menu.className = 'select-menu';
+  menu.hidden = true;
+  menu.setAttribute('role', 'listbox');
+
+  const sync = () => {
+    const cur = f.options.find(o => o.value === native.value) || f.options[0];
+    valueEl.innerHTML = optionTitleHtml(cur);
+    menu.querySelectorAll('.select-option').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.value === native.value);
+      btn.setAttribute('aria-selected', btn.dataset.value === native.value ? 'true' : 'false');
+    });
+  };
+
+  const setOpen = (open) => {
+    if (open) closeAllSelects(box);
+    box.classList.toggle('open', open);
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  for (const o of f.options) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'select-option';
+    item.dataset.value = o.value;
+    item.setAttribute('role', 'option');
+    item.innerHTML = `<span class="opt-title">${optionTitleHtml(o)}</span>` +
+      (o.desc ? `<span class="opt-desc">${o.desc}</span>` : '');
+    item.onclick = (e) => {
+      e.stopPropagation();
+      native.value = o.value;
+      native.dispatchEvent(new Event('change'));
+      setOpen(false);
+      trigger.focus();
+    };
+    menu.appendChild(item);
+  }
+
+  native.onchange = () => { sync(); refreshVisibility(); };
+  trigger.onclick = (e) => {
+    e.stopPropagation();
+    setOpen(!box.classList.contains('open'));
+  };
+  trigger.onkeydown = (e) => {
+    const idx = f.options.findIndex(o => o.value === native.value);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = e.key === 'ArrowDown'
+        ? Math.min(f.options.length - 1, idx + 1)
+        : Math.max(0, idx - 1);
+      native.value = f.options[next].value;
+      native.dispatchEvent(new Event('change'));
+      setOpen(true);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setOpen(!box.classList.contains('open'));
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  };
+
+  box.appendChild(native);
+  box.appendChild(trigger);
+  box.appendChild(menu);
+  sync();
+  return box;
 }
 
 function refreshVisibility() {
@@ -563,27 +807,102 @@ function collectBody() {
 /* ============================================================
  * 图像目录 / 分析执行(原逻辑,参数来源改为配置收集)
  * ============================================================ */
-/* 上传本地图片:保存到服务端 storage/uploads/<批次目录> 并自动载入列表 */
-$('fileInput').addEventListener('change', async (e) => {
-  const files = [...e.target.files];
-  if (!files.length) return;
-  $('status').textContent = `上传中... ${files.length} 张`;
-  const fd = new FormData();
-  files.forEach(f => fd.append('files', f));
+/* 上传本地图片:复用 /api/files/upload 安全上传通道(内容寻址+配额+白名单) */
+$('fileInput').addEventListener('change', (e) => { doUpload(e.target.files); });
+
+let pickerItems = [];
+
+async function browseDirs(path) {
+  const box = $('dirPicker');
+  const target = (path === undefined) ? $('dir').value.trim() : path;
+  box.style.display = '';
+  box.innerHTML = '<div class="cur">加载中…</div>';
   try {
-    const r = await fetch(API + '/api/sem/upload', { method: 'POST', body: fd });
+    const q = target ? ('?path=' + encodeURIComponent(target)) : '';
+    const r = await fetch(API + '/api/sem/list_dirs' + q);
     if (!r.ok) throw new Error(await r.text());
-    const j = await r.json();
-    if (!j.count) { alert('没有可上传的图像(支持 bmp/jpg/png/tif)'); return; }
-    $('dir').value = j.directory;
-    localStorage.setItem('sem_last_dir', j.directory);
-    await listImages();
-    $('status').textContent = `已上传 ${j.count} 张` + (j.skipped.length ? `,跳过 ${j.skipped.length} 个不支持的文件` : '');
-  } catch (err) {
-    alert('上传失败: ' + err.message);
-    $('status').textContent = '';
-  } finally { e.target.value = ''; }
-});
+    renderPicker(await r.json());
+  } catch (e) {
+    box.innerHTML = '<div class="cur">读取目录失败：' + e.message + '</div>';
+  }
+}
+
+function renderPicker(j) {
+  const box = $('dirPicker');
+  pickerItems = [];
+  const mk = (cls, label, path, isPick) => {
+    const i = pickerItems.length;
+    pickerItems.push({path: path, pick: !!isPick});
+    return `<span class="chip ${cls}" data-i="${i}">${label}</span>`;
+  };
+  const chips = [];
+  if (j.path) {
+    chips.push(mk('', '⌂ 根目录', ''));
+    if (j.parent) chips.push(mk('', '⬆ 上一级', j.parent));
+    chips.push(mk('pick', '✔ 用这个目录', j.path, true));
+  }
+  (j.roots || []).forEach(r => chips.push(mk('root', r.name, r.path)));
+  (j.dirs || []).forEach(d => chips.push(mk('', d.name, d.path)));
+
+  box.innerHTML = '<div class="cur">当前位置：' + (j.path || '（根目录，选择一个位置进入）') + '</div>' +
+    '<div class="chips">' + (chips.join('') || '<span class="cur">没有可进入的子目录</span>') + '</div>';
+  box.querySelectorAll('.chip').forEach(el => {
+    el.onclick = () => {
+      const it = pickerItems[+el.dataset.i];
+      if (it.pick) chooseDir(it.path); else browseDirs(it.path);
+    };
+  });
+}
+
+function chooseDir(p) {
+  $('dir').value = p;
+  $('dirPicker').style.display = 'none';
+  listImages();
+}
+
+function pickUpload() {
+  $('filePicker').value = '';
+  $('filePicker').click();
+}
+
+async function doUpload(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const imgs = files.filter(f => /\.(bmp|png|jpe?g|tiff?)$/i.test(f.name));
+  const metas = files.filter(f => /\.txt$/i.test(f.name));
+  const stem = n => n.replace(/\.[^.]+$/, '');
+  let okN = 0;
+  const fails = [];
+
+  $('status').textContent = '上传中…（' + imgs.length + ' 张）';
+  for (const f of imgs) {
+    const meta = metas.find(m => stem(m.name) === stem(f.name));
+    const fd = new FormData();
+    fd.append('file', f, f.name);
+    if (meta) fd.append('meta_file', meta, meta.name);
+    try {
+      const r = await fetch(API + '/api/files/upload', {method: 'POST', body: fd});
+      if (!r.ok) {
+        let d = r.status;
+        try { d = (await r.json()).detail || d; } catch (e) { /* 保持状态码 */ }
+        throw new Error(d);
+      }
+      const j = await r.json();
+      const item = {path: j.image_path, name: f.name, stem: j.file_id,
+                    has_meta: !!(j.calibration && j.calibration.pixel_size_um)};
+      images.unshift(item);
+      selected.add(item.path);
+      okN++;
+    } catch (e) {
+      fails.push(f.name + '：' + e.message);
+    }
+  }
+  if (!imgs.length) fails.push('没有可上传的图片（支持 bmp / png / jpg / tif）');
+  renderList();
+  $('status').textContent = `上传完成 ${okN} 张` +
+    (fails.length ? '；失败 ' + fails.join('；') : '') +
+    (okN ? '（已自动勾选，可直接点开始分析）' : '');
+}
 
 async function listImages() {
   const dir = $('dir').value.trim();
@@ -641,6 +960,8 @@ async function runAnalysis() {
     if (type === 'particle') showParticles(j);
     else if (type === 'sphericity') showSphericity(j);
     else if (type === 'microstructure') showMicrostructure(j);
+    else if (type === 'phase') showPhase(j);
+    else if (type === 'gap') showGap(j);
     else showStruct(j, type);
     $('status').textContent =
       `完成：${j.image_count} 张，耗时 ${((Date.now()-t0)/1000).toFixed(1)}s` +
@@ -760,6 +1081,136 @@ function showMicrostructure(j) {
 }
 
 /* 球形度分析结果:逐视场汇总表 + KPI + 球形度分布 */
+function showPhase(j) {
+  $('resultPanel').style.display = '';
+  const unit = (j.results[0] || {}).feret_unit === 'um' ? 'μm' : 'px';
+  $('histTitle').textContent = '二次相统计（批次视图）';
+  const first = j.results[0] || {};
+  const bp = first.by_polarity || {};
+  const isBoth = (first.parameters || {}).polarity === 'both';
+  const isLcBright = (first.parameters || {}).polarity === 'low_contrast_bright';
+  const pct = v => (v == null ? '-' : (v * 100).toFixed(3) + '%');
+  const cards = [
+    ['视场数', j.image_count],
+    ['二次相总数', first.count ?? '-'],
+    ['二次相面积占比', pct(first.area_fraction_total)],
+    [`平均最大Feret (${unit})`, first.feret_max_mean ?? '-'],
+    [`最大Feret (${unit})`, first.feret_max_max ?? '-'],
+    ['Excel 导出', j.excel_path ? '已生成' : '-'],
+  ];
+  if (isBoth) {
+    cards.push(['暗相数量', bp.dark?.count ?? 0], ['暗相面积占比', pct(bp.dark?.area_fraction)]);
+    cards.push(['亮相数量', bp.bright?.count ?? 0], ['亮相面积占比', pct(bp.bright?.area_fraction)]);
+  }
+  if (isLcBright) {
+    cards.push(['亮相数量', bp.bright?.count ?? 0], ['亮相面积占比', pct(bp.bright?.area_fraction)]);
+  }
+  $('overallStats').innerHTML = cards.map(([k, v]) =>
+    `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
+
+  const extraHead = isBoth ? '<th>暗相数</th><th>暗相占比</th><th>亮相数</th><th>亮相占比</th>' : '';
+  const rows = [`<tr><th>图像</th><th>二次相数</th><th>面积占比</th><th>平均最大Feret</th><th>最大Feret</th><th>最小Feret</th><th>标定(μm/px)</th>${extraHead}</tr>`];
+  for (const r of j.results) {
+    const rbp = r.by_polarity || {};
+    const extra = isBoth
+      ? `<td>${rbp.dark?.count ?? 0}</td><td>${pct(rbp.dark?.area_fraction)}</td><td>${rbp.bright?.count ?? 0}</td><td>${pct(rbp.bright?.area_fraction)}</td>`
+      : '';
+    rows.push(`<tr><td title="${r.image}">${r.title || ''}</td><td>${r.count}</td>
+      <td>${pct(r.area_fraction_total)}</td>
+      <td>${r.feret_max_mean ?? '-'}</td><td>${r.feret_max_max ?? '-'}</td>
+      <td>${r.feret_max_min ?? '-'}</td><td>${r.pixel_size_um ?? '-'}</td>${extra}</tr>`);
+  }
+  $('imgTable').innerHTML = rows.join('');
+
+  // 首个视场逐相面积分布(像素面积直方图)
+  const ph = first.phases_preview || [];
+  const c = $('histChart'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (ph.length) {
+    const vals = ph.map(p => p.feret_max_um ?? p.feret_max_px ?? 0).sort((a, b) => a - b);
+    const L = 55, T = 15, B = 35, R = 30;
+    const W = c.width - L - R, H = c.height - T - B;
+    const minV = vals[0], maxV = vals[vals.length - 1];
+    const bins = 16, counts = new Array(bins).fill(0);
+    vals.forEach(v => { counts[Math.min(bins - 1, Math.floor((v - minV) / (maxV - minV + 1e-9) * bins))]++; });
+    const maxC = Math.max(...counts, 1);
+    ctx.strokeStyle = '#B9C7D8'; ctx.beginPath();
+    ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
+    ctx.fillStyle = '#4F6682'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    for (let i = 0; i <= 5; i++) {
+      const v = minV + (maxV - minV) * i / 5;
+      ctx.fillText(v.toFixed(1), L + W * i / 5 - 12, T + H + 16);
+    }
+    const bw = W / bins;
+    ctx.fillStyle = 'rgba(57,120,217,.7)';
+    counts.forEach((n, i) => { const h = n / maxC * H; ctx.fillRect(L + i * bw + 1, T + H - h, bw - 2, h); });
+    ctx.fillStyle = '#104CA6'; ctx.fillText('颗粒数', 8, 12);
+    ctx.fillStyle = '#4F6682'; ctx.fillText(`最大Feret (${unit})`, L + W / 2 - 40, c.height - 6);
+  }
+
+  const box = $('annotatedImgs');
+  box.innerHTML = '';
+  for (const r of j.results) {
+    if (!r.annotated_image) continue;
+    const img = document.createElement('img');
+    img.src = annoUrl(r.annotated_image);
+    img.title = r.title;
+    img.onclick = () => window.open(img.src);
+    box.appendChild(img);
+  }
+}
+
+function showGap(j) {
+  $('resultPanel').style.display = '';
+  const ov = j.overall || {};
+  const first = j.results[0] || {};
+  $('histTitle').textContent = '间隙占比（各视场）';
+  const cards = [
+    ['视场数', j.image_count],
+    ['间隙均值 (%)', ov.gap_fraction_mean ?? '-'],
+    ['间隙最小 (%)', ov.gap_fraction_min ?? '-'],
+    ['间隙最大 (%)', ov.gap_fraction_max ?? '-'],
+    ['暗区连通块数', first.dark_region_count ?? '-'],
+  ];
+  $('overallStats').innerHTML = cards.map(([k, v]) =>
+    `<div class="stat-card"><div class="v">${v ?? '-'}</div><div class="k">${k}</div></div>`).join('');
+
+  const rows = ['<tr><th>图像</th><th>间隙占比(%)</th><th>暗区连通块数</th><th>分割方法</th></tr>'];
+  for (const r of j.results) {
+    rows.push(`<tr><td title="${r.image}">${r.title || ''}</td><td>${r.gap_fraction_percent ?? '-'}</td>
+      <td>${r.dark_region_count ?? '-'}</td><td>${r.method ?? '-'}</td></tr>`);
+  }
+  $('imgTable').innerHTML = rows.join('');
+
+  // 各视场间隙占比柱状图
+  const c = $('histChart'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const vals = j.results.map(r => r.gap_fraction_percent ?? 0);
+  if (vals.length) {
+    const L = 55, T = 15, B = 35, R = 30;
+    const W = c.width - L - R, H = c.height - T - B;
+    ctx.strokeStyle = '#B9C7D8'; ctx.beginPath();
+    ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
+    ctx.fillStyle = '#4F6682'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    for (let i = 0; i <= 4; i++) ctx.fillText(Math.round(100 * i / 4) + '%', 18, T + H - H * i / 4 + 4);
+    const bw = W / vals.length;
+    ctx.fillStyle = 'rgba(57,120,217,.7)';
+    vals.forEach((v, i) => { const h = v / 100 * H; ctx.fillRect(L + i * bw + 1, T + H - h, bw - 2, h); });
+    ctx.fillStyle = '#104CA6'; ctx.fillText('间隙占比', 8, 12);
+  }
+
+  const box = $('annotatedImgs');
+  box.innerHTML = '';
+  for (const r of j.results) {
+    if (!r.annotated_image) continue;
+    const img = document.createElement('img');
+    img.src = annoUrl(r.annotated_image);
+    img.title = r.title;
+    img.onclick = () => window.open(img.src);
+    box.appendChild(img);
+  }
+}
+
 function showSphericity(j) {
   $('resultPanel').style.display = '';
   const ov = j.overall || {};
@@ -811,9 +1262,9 @@ function drawSphericityHist(hist) {
   const edges = hist.edges, counts = hist.counts;
   const minX = edges[0], maxX = edges[edges.length - 1], maxC = Math.max(...counts, 1);
   const x = v => L + (v - minX) / (maxX - minX || 1) * W;
-  ctx.strokeStyle = '#999'; ctx.beginPath();
+  ctx.strokeStyle = '#B9C7D8'; ctx.beginPath();
   ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
-  ctx.fillStyle = '#666'; ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#4F6682'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif';
   for (let i = 0; i <= 5; i++) {
     const v = minX + (maxX - minX) * i / 5;
     ctx.fillText(v.toFixed(2), x(v) - 12, T + H + 16);
@@ -822,13 +1273,13 @@ function drawSphericityHist(hist) {
     ctx.fillText(Math.round(maxC * i / 4), 18, T + H - H * i / 4 + 4);
   }
   const bw = W / counts.length;
-  ctx.fillStyle = 'rgba(26,109,204,.6)';
+  ctx.fillStyle = 'rgba(57,120,217,.7)';
   counts.forEach((n, i) => {
     const h = n / maxC * H;
     ctx.fillRect(L + i * bw + 1, T + H - h, bw - 2, h);
   });
-  ctx.fillStyle = '#1a6dcc'; ctx.fillText('颗粒数', 8, 12);
-  ctx.fillStyle = '#888'; ctx.fillText('球形度', L + W / 2 - 12, c.height - 6);
+  ctx.fillStyle = '#104CA6'; ctx.fillText('颗粒数', 8, 12);
+  ctx.fillStyle = '#4F6682'; ctx.fillText('球形度', L + W / 2 - 12, c.height - 6);
 }
 
 function drawPoreHist(hist) {
@@ -840,9 +1291,9 @@ function drawPoreHist(hist) {
   const edges = hist.edges, counts = hist.counts;
   const maxD = Math.max(...edges), minD = Math.min(...edges), maxC = Math.max(...counts, 1);
   const x = d => L + (d - minD) / (maxD - minD) * W;
-  ctx.strokeStyle = '#999'; ctx.beginPath();
+  ctx.strokeStyle = '#B9C7D8'; ctx.beginPath();
   ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
-  ctx.fillStyle = '#666'; ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#4F6682'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif';
   for (let i = 0; i <= 5; i++) {
     const d = minD + (maxD - minD) * i / 5;
     ctx.fillText(d.toFixed(2), x(d) - 12, T + H + 16);
@@ -852,7 +1303,7 @@ function drawPoreHist(hist) {
     ctx.fillText(Math.round(maxC * i / 4), 20, y + 4);
   }
   const bw = W / counts.length;
-  ctx.fillStyle = 'rgba(255,140,0,.6)';
+  ctx.fillStyle = 'rgba(232,146,20,.7)';
   counts.forEach((n, i) => {
     const hh = n / maxC * H;
     ctx.fillRect(L + i * bw + 1, T + H - hh, bw - 2, hh);
@@ -902,9 +1353,9 @@ function drawHist(psd) {
   const maxD = Math.max(...edges), minD = Math.min(...edges);
   const maxC = Math.max(...counts, 1);
   const x = d => L + (d - minD) / (maxD - minD) * W;
-  ctx.strokeStyle = '#999'; ctx.beginPath();
+  ctx.strokeStyle = '#B9C7D8'; ctx.beginPath();
   ctx.moveTo(L, T); ctx.lineTo(L, T + H); ctx.lineTo(L + W, T + H); ctx.stroke();
-  ctx.fillStyle = '#666'; ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#4F6682'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif';
   for (let i = 0; i <= 5; i++) {
     const d = minD + (maxD - minD) * i / 5;
     ctx.fillText(d.toFixed(2), x(d) - 12, T + H + 16);
@@ -914,30 +1365,30 @@ function drawHist(psd) {
     ctx.fillText(Math.round(maxC * i / 4), 18, y + 4);
   }
   const bw = W / counts.length;
-  ctx.fillStyle = 'rgba(26,109,204,.55)';
+  ctx.fillStyle = 'rgba(57,120,217,.7)';
   counts.forEach((n, i) => {
     const h = n / maxC * H;
     ctx.fillRect(L + i * bw + 1, T + H - h, bw - 2, h);
   });
   if (psd.sorted_diameters && psd.cdf_percent) {
     const ds = psd.sorted_diameters, cdf = psd.cdf_percent;
-    ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = '#E89214'; ctx.lineWidth = 2; ctx.beginPath();
     ds.forEach((d, i) => {
       const px = x(d), py = T + H - cdf[i] / 100 * H;
       i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
     });
     ctx.stroke(); ctx.lineWidth = 1;
-    ctx.fillStyle = '#e67e22';
+    ctx.fillStyle = '#E89214';
     [[psd.d10_um, 'D10'], [psd.d50_um, 'D50'], [psd.d90_um, 'D90']].forEach(([d, t]) => {
       if (d == null) return;
-      ctx.strokeStyle = '#c0392b'; ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = '#DE5966'; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(x(d), T); ctx.lineTo(x(d), T + H); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillText(t, x(d) + 3, T + 10);
     });
   }
-  ctx.fillStyle = '#1a6dcc'; ctx.fillText('频数', 12, 10);
-  ctx.fillStyle = '#e67e22'; ctx.fillText('— 累积 (%)', c.width - 70, 10);
+  ctx.fillStyle = '#104CA6'; ctx.fillText('频数', 12, 10);
+  ctx.fillStyle = '#E89214'; ctx.fillText('— 累积 (%)', c.width - 70, 10);
 }
 
 /* ============================================================
@@ -959,6 +1410,9 @@ async function init() {
   if (!$('dir').value) $('status').textContent = '请在 .env 配置 DATA_ROOT,或手动填写图像目录';
   listImages();
 }
+
+document.addEventListener('click', () => closeAllSelects());
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSelects(); });
 
 init();
 </script>

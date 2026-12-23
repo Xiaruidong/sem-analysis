@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import ontology, sem, tools, system
+from app.api import files, ontology, sem, tools, system
 from app.core.config import settings
 
 BASE = Path(__file__).resolve().parent
@@ -30,13 +30,22 @@ app.include_router(sem.router, prefix="/api", tags=["SEM定量分析"])
 app.include_router(tools.router, tags=["智能体工具"])
 app.include_router(system.router, tags=["系统配置"])
 app.include_router(ontology.router, tags=["本体"])
+app.include_router(files.router, tags=["文件上传"])
+
+# 启动时清一次过期上传件
+try:
+    files.cleanup_if_due(force=True)
+except OSError:
+    pass
 
 # 结果目录（标注图 / json）挂为静态，供前端直接访问
 result_dir = Path(settings.RESULT_DIR)
+if not result_dir.is_absolute():
+    result_dir = (BASE / result_dir).resolve()
 result_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/results", StaticFiles(directory=str(result_dir)), name="results")
 
-# 前端页面
+# 前端页面(含 /assets 静态资源)
 app.mount("/", StaticFiles(directory=str(BASE / "sem_frontend"), html=True), name="frontend")
 
 

@@ -31,12 +31,16 @@ class Settings(BaseSettings):
 
     # 存储配置
     DATA_ROOT: str = ""  # SEM 图像根目录(部署时由 .env 指定,前端材料分类基于此拼接)
+    # 额外允许访问的根目录(逗号分隔)。接口只接受这些目录下的路径,越界返回 403。
+    ALLOWED_ROOTS: str = ""
     UPLOAD_DIR: str = "../storage/uploads"
     RESULT_DIR: str = "../storage/results"
     EXPORT_DIR: str = "../storage/exports"
 
     # 处理配置
     MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # 50MB
+    UPLOAD_QUOTA_GB: float = 5.0             # 上传目录总配额，超限返回 507
+    UPLOAD_TTL_HOURS: float = 168.0          # 上传件保留时长(7 天)，过期自动清理
     BATCH_SIZE: int = 32
     IMG_SIZE: int = 224
 

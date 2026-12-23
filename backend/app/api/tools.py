@@ -117,7 +117,8 @@ TOOL_DEFS: Dict[str, Dict[str, Any]] = {
                 "image_path": {"type": "string", "description": "金相图像绝对路径(jpg)"},
                 "pixel_size_um": {"type": "number", "description": "标尺标定(um/px);缺省仅输出像素口径"},
                 "min_area_px": {"type": "integer", "default": 50, "description": "最小二次相面积(像素)"},
-                "polarity": {"type": "string", "enum": ["dark", "bright"], "default": "dark", "description": "二次相为最暗类(深腐蚀)或最亮类"},
+                "polarity": {"type": "string", "enum": ["dark", "bright", "both", "low_contrast_bright"], "default": "dark", "description": "二次相极性: dark=最暗类(深腐蚀)/bright=最亮类/both=亮相+暗相/low_contrast_bright=低对比亮相(与基体灰度接近的亮相,局部对比检测)"},
+                "lc_delta": {"type": "number", "default": 12.0, "description": "低对比亮相: 比局部背景亮多少灰度判为亮相"},
             },
             "required": ["image_path"],
         },
@@ -261,6 +262,7 @@ def _run_tool(tool: str, params: Dict[str, Any], save_annotated: bool) -> Dict[s
             pixel_size_um=params.get("pixel_size_um"),
             min_area_px=params.get("min_area_px", 50),
             polarity=params.get("polarity", "dark"),
+            lc_delta=params.get("lc_delta", 12.0),
             save_annotated=save_annotated, output_dir=out_dir,
         )
         r["annotated_image_url"] = _rel_url(r.pop("annotated_image", None))

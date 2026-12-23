@@ -31,26 +31,103 @@ logger = logging.getLogger(__name__)
 TOOL_VERSION = "1.0"
 
 
+def _local_contrast_bright(img: np.ndarray, delta: float = 12.0,
+                           sigma: float = 60.0,
+                           min_area_px: int = 150,
+                           max_area_px: int = 8000,
+                           max_aspect: float = 2.2,
+                           min_fill: float = 0.5) -> np.ndarray:
+    """低对比亮相检测:大尺度局部对比 + 闭运算(补破损) + 形状过滤
+
+    适用于亮相与基体灰度接近、全局阈值分不开的图(如 EE-3)。
+    返回 bool 掩膜。
+    """
+    bg = cv2.GaussianBlur(img, (0, 0), sigma)
+    diff = img.astype(np.int16) - bg.astype(np.int16)
+    m = diff > delta
+    m = ndimage.binary_closing(m, np.ones((7, 7)))   # 补齐破损缺口
+    lab, n = ndimage.label(m)
+    if n == 0:
+        return np.zeros_like(m)
+    sizes = np.bincount(lab.ravel())
+    objs = ndimage.find_objects(lab)
+    keep = np.zeros(len(sizes), bool)
+    for i, sl in enumerate(objs, 1):
+        if sl is None:
+            continue
+        hh = sl[0].stop - sl[0].start
+        ww = sl[1].stop - sl[1].start
+        if sizes[i] < min_area_px or sizes[i] > max_area_px:
+            continue
+        ar = max(hh, ww) / max(1, min(hh, ww))
+        fill = sizes[i] / (hh * ww)
+        if ar <= max_aspect and fill >= min_fill:
+            keep[i] = True
+    return keep[lab]
+
+
 def segment_phase(img: np.ndarray, min_area_px: int = 50,
-                  polarity: str = "dark") -> np.ndarray:
-    """三分量 Otsu 取端部类;dark=最暗类(深腐蚀二次相),bright=最亮类"""
+                  polarity: str = "dark",
+                  bright_matrix_ratio: float = 0.5,
+                  lc_delta: float = 12.0) -> tuple:
+    """三分量 Otsu 取端部类;dark=最暗类(深腐蚀二次相),bright=最亮类,
+    both=两端同时取(亮相+暗相),low_contrast_bright=低对比亮相
+    (大尺度局部对比检测,适用于亮相与基体灰度接近、全局阈值分不开的图)
+
+    both 模式带一个常识别断:若最亮类面积超过视场 bright_matrix_ratio
+    (默认 0.5),说明亮类其实是基体(如暗相主导的图),此时自动跳过亮类,
+    避免把整个基体误当亮相。
+
+    返回 (labels, label_polarity): label_polarity 为 {label_id: 'dark'|'bright'}
+    """
     ths = threshold_multiotsu(img, classes=3)
-    mask = img < ths[0] if polarity == "dark" else img > ths[-1]
-    mask = ndimage.binary_closing(mask, np.ones((5, 5)))
-    mask = ndimage.binary_opening(mask, np.ones((5, 5)))
-    mask = ndimage.binary_fill_holes(mask)
-    labels, _ = ndimage.label(mask)
-    sizes = np.bincount(labels.ravel())
-    keep = sizes >= min_area_px
-    keep[0] = False
-    lut = np.zeros(len(sizes), np.int32)
-    lut[keep] = np.arange(1, int(keep.sum()) + 1)
-    return lut[labels]
+    if polarity == "low_contrast_bright":
+        groups = (("bright", _local_contrast_bright(
+            img, delta=lc_delta, min_area_px=min_area_px)),)
+    elif polarity == "both":
+        bright_mask = img > ths[-1]
+        if bright_mask.mean() > bright_matrix_ratio:
+            logger.info("亮类占比 %.1f%% > %.0f%%,判为基体,跳过亮相识别",
+                        bright_mask.mean() * 100, bright_matrix_ratio * 100)
+            groups = (("dark", img < ths[0]),)
+        else:
+            groups = (("dark", img < ths[0]), ("bright", bright_mask))
+    elif polarity == "bright":
+        groups = (("bright", img > ths[-1]),)
+    else:
+        groups = (("dark", img < ths[0]),)
+
+    def clean(m):
+        m = ndimage.binary_closing(m, np.ones((5, 5)))
+        m = ndimage.binary_opening(m, np.ones((5, 5)))
+        return ndimage.binary_fill_holes(m)
+
+    out = np.zeros(img.shape, np.int32)
+    label_polarity: Dict[int, str] = {}
+    next_id = 1
+    for pol, m in groups:
+        labels, n = ndimage.label(clean(m))
+        if n == 0:
+            continue
+        sizes = np.bincount(labels.ravel())
+        keep = sizes >= min_area_px
+        keep[0] = False
+        nk = int(keep.sum())
+        lut = np.zeros(n + 1, np.int32)
+        lut[keep] = np.arange(next_id, next_id + nk)
+        for k in range(1, n + 1):
+            if keep[k]:
+                label_polarity[int(lut[k])] = pol
+        tmp = lut[labels]
+        out = np.where(tmp > 0, tmp, out)
+        next_id += nk
+    return out, label_polarity
 
 
 def analyze_phase(image_path: str, pixel_size_um: Optional[float] = None,
                   min_area_px: int = 50, polarity: str = "dark",
                   info_bar_ratio: float = 0.07,
+                  lc_delta: float = 12.0,
                   save_annotated: bool = False,
                   output_dir: Optional[str] = None) -> Dict:
     """单张金相图二次相分析
@@ -60,15 +137,18 @@ def analyze_phase(image_path: str, pixel_size_um: Optional[float] = None,
     g = imread_gray(image_path)
     h, w = g.shape
     img = g[: int(h * (1.0 - info_bar_ratio)), :]   # 裁底部信息栏
-    labels = segment_phase(img, min_area_px=min_area_px, polarity=polarity)
+    labels, label_polarity = segment_phase(img, min_area_px=min_area_px,
+                                           polarity=polarity, lc_delta=lc_delta)
     ps = pixel_size_um or 1.0
     props = measure_particles(labels, ps, exclude_border=False)
 
     phases: List[Dict] = []
     for p in props:
         a_px = p["area_um2"] / ps ** 2
+        lid = int(p.get("label", 0))
         item = {
             "index": len(phases) + 1,
+            "polarity": label_polarity.get(lid, polarity if polarity != "both" else "dark"),
             "area_px": int(round(a_px)),
             "area_fraction": round(a_px / img.size, 6),
             "feret_max_px": round(float(p["feret_max_um"]) / ps, 2),
@@ -93,8 +173,23 @@ def analyze_phase(image_path: str, pixel_size_um: Optional[float] = None,
         "feret_unit": "um" if pixel_size_um else "px",
         "phases": phases,
         "parameters": {"min_area_px": min_area_px, "polarity": polarity,
-                       "info_bar_ratio": info_bar_ratio},
+                       "info_bar_ratio": info_bar_ratio,
+                       "lc_delta": lc_delta if polarity == "low_contrast_bright" else None},
     }
+    # 分组统计(both 模式区分亮相/暗相;单极性时只含一组)
+    by_pol = {}
+    for pol in ("dark", "bright"):
+        grp = [p for p in phases if p["polarity"] == pol]
+        if not grp:
+            continue
+        gv = [p[fmax_key] for p in grp]
+        by_pol[pol] = {
+            "count": len(grp),
+            "area_fraction": round(sum(p["area_fraction"] for p in grp), 6),
+            "feret_max_mean": round(float(np.mean(gv)), 2),
+            "feret_max_max": round(float(np.max(gv)), 2),
+        }
+    result["by_polarity"] = by_pol
 
     if save_annotated:
         out_dir = Path(output_dir) if output_dir else Path("sem_results")
@@ -121,39 +216,55 @@ def export_excel(results: List[Dict], out_path: str) -> str:
               "平均最大Feret直径(um)"]
     if calibrated:
         header.insert(2, "图像面积(um^2)")
+    # 双极性(both)时增加亮相/暗相分组列
+    both = any(r.get("parameters", {}).get("polarity") == "both" for r in results)
+    if both:
+        header += ["暗相数", "暗相面积占比(%)", "亮相数", "亮相面积占比(%)"]
     for c, t in enumerate(header, 1):
         cell = ws.cell(1, c, t)
         cell.font, cell.fill, cell.border, cell.alignment = head_font, head_fill, border, center
 
     detail = wb.create_sheet("单个二次相明细")
-    dheader = ["图像编号", "二次相编号", "像素面积(px)", "面积占比(%)",
+    dheader = ["图像编号", "二次相编号", "极性", "像素面积(px)", "面积占比(%)",
                "最大Feret直径(um)"]
     for c, t in enumerate(dheader, 1):
         cell = detail.cell(1, c, t)
         cell.font, cell.fill, cell.border, cell.alignment = head_font, head_fill, border, center
 
-    fkey = "feret_max_um" if calibrated else "feret_max_px"
+    # 汇总 sheet 用 result 里的 feret_max_mean(有标定时一定是 um);
+    # 明细 sheet 用逐相字段(逐相只有 calibrated 时才有 um)
+    fkey_summary = "feret_max_mean"
     for r, res in enumerate(results, 2):
         row = [res["title"], res["image_area_px"]]
         if calibrated:
             row.append(round(res["image_area_px"] * (res.get("pixel_size_um") or 0) ** 2, 1)
                       if res.get("pixel_size_um") else None)
-        row += [res["count"], round(res["area_fraction_total"] * 100, 3), res.get(fkey)]
+        row += [res["count"], round(res["area_fraction_total"] * 100, 3), res.get(fkey_summary)]
+        if both:
+            bp = res.get("by_polarity") or {}
+            d, b = bp.get("dark", {}), bp.get("bright", {})
+            row += [d.get("count", 0), round(d.get("area_fraction", 0) * 100, 3),
+                    b.get("count", 0), round(b.get("area_fraction", 0) * 100, 3)]
         for c, v in enumerate(row, 1):
+            if hasattr(v, "__float__"):
+                v = float(v)
             cell = ws.cell(r, c, v)
             cell.border, cell.alignment = border, center
 
+    fkey = "feret_max_um" if calibrated else "feret_max_px"
     dr = 2
     for res in results:
         for p in res["phases"]:
-            vals = [res["title"], p["index"], p["area_px"],
+            vals = [res["title"], p["index"], p.get("polarity", "dark"), p["area_px"],
                     round(p["area_fraction"] * 100, 4), p.get(fkey)]
             for c, v in enumerate(vals, 1):
+                if hasattr(v, "__float__"):
+                    v = float(v)
                 cell = detail.cell(dr, c, v)
                 cell.border, cell.alignment = border, center
             dr += 1
 
-    widths = [16, 14, 14, 12, 18, 20]
+    widths = [16, 14, 12, 14, 14, 14, 16, 16, 14, 16, 18]
     for sheet in (ws, detail):
         for i, wd in enumerate(widths[: len(sheet[1])], 1):
             sheet.column_dimensions[get_column_letter(i)].width = wd

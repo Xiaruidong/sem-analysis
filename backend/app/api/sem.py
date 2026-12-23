@@ -13,6 +13,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.core.config import settings
+from app.core.paths import allowed_roots, ensure_allowed
 from app.sem.calibration import calibrate_image
 from app.sem.particles import analyze_image, particle_size_distribution
 
@@ -78,6 +79,7 @@ async def sem_analyze(req: AnalyzeRequest):
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
     for p in req.image_paths:
+        ensure_allowed(p, kind="图像路径")
         if not Path(p).exists():
             raise HTTPException(404, f"图像不存在: {p}")
     return _run_analysis(req)
@@ -86,7 +88,7 @@ async def sem_analyze(req: AnalyzeRequest):
 @router.post("/sem/analyze_directory")
 async def sem_analyze_directory(req: BatchRequest):
     """批量分析目录下所有 bmp（含子目录）"""
-    d = Path(req.directory)
+    d = ensure_allowed(req.directory, kind="目录")
     if not d.is_dir():
         raise HTTPException(404, f"目录不存在: {d}")
     bmps = sorted(d.rglob("*.bmp"))
@@ -108,7 +110,7 @@ class ListRequest(BaseModel):
 @router.post("/sem/list_images")
 async def sem_list_images(req: ListRequest):
     """列出目录下所有 SEM 图像（返回绝对路径供 analyze 使用）"""
-    d = Path(req.directory)
+    d = ensure_allowed(req.directory, kind="目录")
     if not d.is_dir():
         raise HTTPException(404, f"目录不存在: {d}")
     pattern = "**/*" if req.recursive else "*"
@@ -119,6 +121,44 @@ async def sem_list_images(req: ListRequest):
         "count": len(imgs),
         "images": [{"path": str(p), "name": p.name, "stem": p.stem,
                     "has_meta": p.with_suffix(".txt").exists()} for p in imgs],
+    }
+
+
+@router.get("/sem/list_dirs")
+async def sem_list_dirs(path: str = "", only_with_images: bool = False):
+    """按服务端目录树列出子目录（页面「浏览」用；浏览器拿不到服务器目录）
+
+    path 为空：返回允许根目录列表（白名单没配时返回空，前端回退到手工输入）
+    path 非空：返回该目录下的子目录，parent 只在白名单内时才给出
+    """
+    roots = allowed_roots()
+    if not path:
+        return {
+            "path": "",
+            "parent": None,
+            "roots": [{"name": r.name or str(r), "path": str(r)} for r in roots],
+            "dirs": [],
+        }
+
+    base = ensure_allowed(path, kind="目录")
+    if not base.is_dir():
+        raise HTTPException(404, f"目录不存在: {base}")
+
+    dirs = []
+    for p in sorted(base.iterdir()):
+        if not p.is_dir() or p.name.startswith("."):
+            continue
+        if only_with_images and not any(p.rglob("*.bmp")):
+            continue
+        dirs.append({"name": p.name, "path": str(p)})
+
+    parent = base.parent
+    in_scope = not roots or any(parent == r or r in parent.parents for r in roots)
+    return {
+        "path": str(base),
+        "parent": str(parent) if in_scope and parent != base else None,
+        "roots": [{"name": r.name or str(r), "path": str(r)} for r in roots],
+        "dirs": dirs,
     }
 
 
@@ -156,7 +196,7 @@ async def sem_thumbnail(path: str, size: int = 160):
     from fastapi.responses import Response
     from app.sem.sphericity import SUPPORTED_EXTS
 
-    p = Path(path)
+    p = ensure_allowed(path, kind="图像路径")
     if not p.is_file() or p.suffix.lower() not in SUPPORTED_EXTS:
         raise HTTPException(404, f"图像不存在: {path}")
     img = cv2.imdecode(np.fromfile(str(p), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
@@ -175,7 +215,8 @@ class PhaseRequest(BaseModel):
     image_paths: List[str] = []
     pixel_size_um: Optional[float] = None  # 标尺标定(um/px);缺省仅输出像素口径
     min_area_px: int = 50                 # 最小二次相面积(像素)
-    polarity: str = "dark"                # dark=最暗类(深腐蚀二次相) / bright=最亮类
+    polarity: str = "dark"                # dark=最暗类 / bright=最亮类 / both=亮相+暗相 / low_contrast_bright=低对比亮相
+    lc_delta: float = 12.0                # 低对比亮相: 比局部背景亮多少灰度判为亮相
     info_bar_ratio: float = 0.07          # 底部信息栏裁剪比例
     export_excel: bool = True             # 按批次汇总导出 Excel
 
@@ -186,6 +227,8 @@ async def sem_phase(req: PhaseRequest):
     from app.sem.phase import analyze_phase, export_excel
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
+    for pth in req.image_paths:
+        ensure_allowed(pth, kind="图像路径")
     results, errors = [], []
     out_dir = str(Path(settings.RESULT_DIR) / "sem" / "annotated")
     for path in req.image_paths:
@@ -193,6 +236,7 @@ async def sem_phase(req: PhaseRequest):
             results.append(analyze_phase(
                 path, pixel_size_um=req.pixel_size_um, min_area_px=req.min_area_px,
                 polarity=req.polarity, info_bar_ratio=req.info_bar_ratio,
+                lc_delta=req.lc_delta,
                 save_annotated=True, output_dir=out_dir))
         except Exception as e:  # noqa: BLE001
             logger.warning("二次相分析失败 %s: %s", path, e)
@@ -225,6 +269,8 @@ async def sem_gap(req: GapRequest):
     from app.sem.porosity import analyze_gap
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
+    for pth in req.image_paths:
+        ensure_allowed(pth, kind="图像路径")
     results, errors = [], []
     out_dir = str(Path(settings.RESULT_DIR) / "sem" / "annotated")
     for path in req.image_paths:
@@ -270,6 +316,8 @@ async def sem_sphericity(req: SphericityRequest):
     from app.sem.sphericity import analyze_sphericity, summarize
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
+    for pth in req.image_paths:
+        ensure_allowed(pth, kind="图像路径")
     results, errors = [], []
     for path in req.image_paths:
         try:
@@ -317,6 +365,8 @@ async def sem_thickness(req: ThicknessRequest):
     from app.sem.thickness import analyze_thickness
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
+    for pth in req.image_paths:
+        ensure_allowed(pth, kind="图像路径")
     results, errors = [], []
     for path in req.image_paths:
         try:
@@ -335,6 +385,8 @@ async def sem_porosity(req: PorosityRequest):
     from app.sem.porosity import analyze_porosity
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
+    for pth in req.image_paths:
+        ensure_allowed(pth, kind="图像路径")
     results, errors = [], []
     for path in req.image_paths:
         try:
@@ -366,6 +418,8 @@ async def sem_microstructure(req: MicrostructureRequest):
     from app.sem.microstructure import analyze_microstructure, summarize_microstructure
     if not req.image_paths:
         raise HTTPException(400, "image_paths 不能为空")
+    for pth in req.image_paths:
+        ensure_allowed(pth, kind="图像路径")
     results, errors = [], []
     for path in req.image_paths:
         try:
@@ -389,6 +443,7 @@ async def sem_microstructure(req: MicrostructureRequest):
 @router.post("/sem/calibrate")
 async def sem_calibrate(req: CalibrateRequest):
     """仅标定：返回像素尺寸与拍摄参数"""
-    if not Path(req.image_path).exists():
+    p = ensure_allowed(req.image_path, kind="图像路径")
+    if not p.exists():
         raise HTTPException(404, "图像不存在")
-    return calibrate_image(req.image_path)
+    return calibrate_image(str(p))
