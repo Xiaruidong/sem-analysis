@@ -432,43 +432,43 @@ const MODULE_LIBRARY = {
 /* 一级:材料分类(subDir 相对 DATA_ROOT;部署到服务器只需在 .env 配 DATA_ROOT) */
 const MATERIAL_SCHEMA = [
   {
-    code: 'cathode', name: '正极材料',
+    code: 'cathode', name: '正极材料（Cathode）',
     subDir: '20260904-0901382',
     paramOverrides: { method: 'gradient', brightness: 'bright' },
     modules: [ { ref: 'particle' }, { ref: 'sphericity' }, { ref: 'porosity', paramOverrides: { min_diameter_um: 1.0 } } ],
   },
   {
-    code: 'anode', name: '负极材料',
+    code: 'anode', name: '负极材料（Anode）',
     subDir: 'anode',
     paramOverrides: { method: 'gradient', brightness: 'bright', min_diameter_um: 5 },
     modules: [ { ref: 'particle' }, { ref: 'sphericity' }, { ref: 'porosity' } ],
   },
   {
-    code: 'coating', name: '涂层 / 截面样品',
+    code: 'coating', name: '涂层截面（Coating）',
     subDir: '20261012-Chery-ChenJun-SEM',
     paramOverrides: {},
     modules: [ { ref: 'thickness', paramOverrides: { orientation: 'horizontal' } }, { ref: 'porosity' } ],
   },
   {
-    code: 'powder', name: '球形粉体(增材)',
+    code: 'powder', name: '球形粉体（增材）',
     subDir: 'powder',
     paramOverrides: { ar_threshold: 1.2, h_abs: 0 },
     modules: [ { ref: 'sphericity', paramOverrides: {} }, { ref: 'particle' } ],
   },
   {
-    code: 'ndfeb', name: '稀土永磁(NdFeB)',
+    code: 'ndfeb', name: '稀土永磁（NdFeB）',
     subDir: '20260904-0901382',
     paramOverrides: { gb_polarity: 'bright' },
     modules: [ { ref: 'microstructure' }, { ref: 'particle' } ],
   },
   {
-    code: 'metallography', name: '金相二次相',
+    code: 'metallography', name: '金相二次相（Metallography）',
     subDir: 'metallography',
     paramOverrides: {},
     modules: [ { ref: 'phase' } ],
   },
   {
-    code: 'solder', name: '焊锡粉体',
+    code: 'solder', name: '焊锡粉体（Solder）',
     subDir: 'solder',
     paramOverrides: {},
     modules: [
